@@ -1,0 +1,70 @@
+import { FlatList, StyleSheet, View } from "react-native";
+
+import { AppText } from "@/components/ui/app-text";
+import { Screen } from "@/components/ui/screen";
+import { StatusMessage } from "@/components/ui/status-message";
+import { usePlaylists } from "@/hooks/use-playlists";
+import type { Playlist } from "@/models/playlist";
+import { theme } from "@/theme";
+
+const keyExtractor = (playlist: Playlist) => playlist.id;
+
+function PlaylistCard({ playlist }: { playlist: Playlist }) {
+  return (
+    <View style={styles.card}>
+      <AppText style={styles.name}>{playlist.name}</AppText>
+      {playlist.description ? (
+        <AppText style={styles.description}>{playlist.description}</AppText>
+      ) : null}
+      <AppText variant="caption">
+        {playlist.visibility === "shared" ? "Partagée" : "Privée"}
+      </AppText>
+    </View>
+  );
+}
+
+export default function Playlists() {
+  const { state, reload } = usePlaylists();
+
+  return (
+    <Screen>
+      <AppText variant="title" style={styles.title} accessibilityRole="header">
+        Mes playlists
+      </AppText>
+      {state.status === "loading" ? (
+        <StatusMessage kind="loading" message="Chargement des playlists…" />
+      ) : state.status === "error" ? (
+        <StatusMessage kind="error" message={state.message} onRetry={reload} />
+      ) : (
+        <FlatList
+          data={state.playlists}
+          keyExtractor={keyExtractor}
+          renderItem={({ item }) => <PlaylistCard playlist={item} />}
+          contentContainerStyle={styles.list}
+          ListEmptyComponent={
+            <StatusMessage
+              kind="empty"
+              message="Aucune playlist pour le moment."
+            />
+          }
+        />
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  title: { paddingTop: theme.spacing[12], paddingBottom: theme.spacing[18] },
+  list: { gap: theme.spacing[12], paddingBottom: theme.spacing[24] },
+  card: {
+    gap: theme.spacing[6],
+    padding: theme.spacing[16],
+    borderRadius: theme.radius[16],
+    backgroundColor: theme.colors.surface,
+  },
+  name: {
+    fontSize: theme.typography.size[18],
+    fontWeight: theme.typography.weight.bold,
+  },
+  description: { color: theme.colors.muted },
+});

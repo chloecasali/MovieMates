@@ -1,4 +1,5 @@
-import { SectionList, StyleSheet, View } from "react-native";
+import { router } from "expo-router";
+import { Pressable, SectionList, StyleSheet } from "react-native";
 
 import { EmptyState } from "@/components/empty-state";
 import { AppText } from "@/components/ui/app-text";
@@ -11,9 +12,23 @@ import { theme } from "@/theme";
 
 const keyExtractor = (playlist: Playlist) => playlist.id;
 
-function PlaylistCard({ playlist }: { playlist: Playlist }) {
+const openPlaylist = (id: string) =>
+  router.push({ pathname: "/playlists/[id]", params: { id } });
+
+// la carte reste pure : l'écran lui passe onPress
+function PlaylistCard({
+  playlist,
+  onPress,
+}: {
+  playlist: Playlist;
+  onPress: (id: string) => void;
+}) {
   return (
-    <View style={styles.card}>
+    <Pressable
+      onPress={() => onPress(playlist.id)}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+    >
       <AppText style={styles.name}>{playlist.name}</AppText>
       {playlist.description ? (
         <AppText style={styles.description}>{playlist.description}</AppText>
@@ -21,12 +36,12 @@ function PlaylistCard({ playlist }: { playlist: Playlist }) {
       <AppText variant="caption">
         {playlist.visibility === "shared" ? "Partagée" : "Privée"}
       </AppText>
-    </View>
+    </Pressable>
   );
 }
 
 const renderItem = ({ item }: { item: Playlist }) => (
-  <PlaylistCard playlist={item} />
+  <PlaylistCard playlist={item} onPress={openPlaylist} />
 );
 
 const renderSectionHeader = ({ section }: { section: PlaylistSection }) => (
@@ -90,6 +105,7 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius[16],
     backgroundColor: theme.colors.surface,
   },
+  cardPressed: { backgroundColor: theme.colors.surfaceSelected },
   name: {
     fontSize: theme.typography.size[18],
     fontWeight: theme.typography.weight.bold,

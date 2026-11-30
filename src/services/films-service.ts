@@ -23,6 +23,12 @@ type PageResponse = {
   results: FilmResponse[];
 };
 
+export type FilmsPage = {
+  films: Film[];
+  page: number;
+  totalPages: number;
+};
+
 // seul endroit qui connaît les noms de champs de l'API
 export function toFilm(film: FilmResponse): Film {
   const year = Number(film.release_date.slice(0, 4));
@@ -40,10 +46,14 @@ export function toFilm(film: FilmResponse): Film {
 }
 
 // une page de 20 films
-export async function fetchFilms(page = 1): Promise<Film[]> {
+export async function fetchFilms(page = 1): Promise<FilmsPage> {
   const response = await fetch(`${API_URL}/discover/movie/${page}.json`);
   if (!response.ok)
     throw new Error(`Chargement des films impossible (${response.status})`);
   const data = (await response.json()) as PageResponse;
-  return data.results.map(toFilm);
+  return {
+    films: data.results.map(toFilm),
+    page: data.page,
+    totalPages: data.total_pages,
+  };
 }

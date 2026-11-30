@@ -1,5 +1,6 @@
 import { toGenres } from "@/data/genres";
 import type { Film } from "@/models/film";
+import type { Duration } from "@/models/time";
 
 const API_URL =
   process.env.EXPO_PUBLIC_MOVIES_API_URL ??
@@ -29,6 +30,11 @@ export type FilmsPage = {
   totalPages: number;
 };
 
+export type FilmDetailResponse = Omit<FilmResponse, "genre_ids"> & {
+  runtime: number | null;
+  genres: { id: number; name: string }[];
+};
+
 // seul endroit qui connaît les noms de champs de l'API
 export function toFilm(film: FilmResponse): Film {
   const year = Number(film.release_date.slice(0, 4));
@@ -56,4 +62,23 @@ export async function fetchFilms(page = 1): Promise<FilmsPage> {
     page: data.page,
     totalPages: data.total_pages,
   };
+}
+
+function toDuration(minutes: number): Duration {
+  return { hours: Math.floor(minutes / 60), minutes: minutes % 60 };
+}
+
+const isFilmId = (id: string) => /^\d+$/.test(id);
+
+export async function fetchFilm(id: string): Promise<Film | undefined> {
+  if (!isFilmId(id)) return undefined;
+
+  const res = await fetch(`${API_URL}/movie/${encodeURIComponent(id)}.json`);
+  if (res.status === 404) return undefined;
+  if (!res.ok) throw new Error(`Chargement du film impossible (${res.status})`);
+
+  const data = (await res.json()) as FilmDetailResponse;
+  const film = toFilm({ ...data, genre_ids: data.genres.map((g) => g.id) });
+
+  return data.runtime ? { ...film, duration: toDuration(data.runtime) } : film;
 }

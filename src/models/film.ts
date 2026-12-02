@@ -29,6 +29,7 @@ export type Film = {
   description: string;
   duration?: Duration;
   year?: number;
+  rating?: number;
   genres: Genre[]; // au moins un, du plus précis au plus large
   casting?: string[];
   platforms?: string[];

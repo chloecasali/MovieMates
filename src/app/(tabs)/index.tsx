@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
+import { router } from "expo-router";
 import {
   FlatList,
   StyleSheet,
@@ -22,12 +23,6 @@ const NO_FILMS: Film[] = [];
 
 const keyExtractor = (film: Film) => film.id;
 
-const renderItem = ({ item }: { item: Film }) => (
-  <View style={styles.cell}>
-    <FilmCard film={item} />
-  </View>
-);
-
 // carte horizontale : 1 colonne sur téléphone, 2 dès 768 px, 3 dès 1100 px
 function columnsFor(width: number): number {
   if (width >= 1100) return 3;
@@ -44,6 +39,17 @@ export default function Index() {
   const { filters, updateFilters, visibleFilms } = useFilmFilters(films);
   const { width } = useWindowDimensions();
   const columns = columnsFor(width);
+  const renderItem = useCallback(
+    ({ item }: { item: Film }) => (
+      <View style={styles.cell}>
+        <FilmCard
+          film={item}
+          onPress={() => router.push(`/movies/${item.id}`)}
+        />
+      </View>
+    ),
+    [],
+  );
 
   // les filtres écartent des films : le résultat cherché (un titre en Z,
   // par exemple) peut être sur une page pas encore chargée. On charge

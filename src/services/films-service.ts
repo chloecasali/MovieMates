@@ -15,6 +15,7 @@ type FilmResponse = {
   release_date: string; // "AAAA-MM-JJ" ou ""
   genre_ids: number[];
   overview: string;
+  vote_average?: number;
   poster_path: string | null;
 };
 
@@ -45,6 +46,9 @@ export function toFilm(film: FilmResponse): Film {
     description: film.overview,
     genres: toGenres(film.genre_ids),
     ...(year ? { year } : {}),
+    ...(typeof film.vote_average === "number"
+      ? { rating: film.vote_average }
+      : {}),
     ...(film.poster_path
       ? { coverUrl: `${IMAGE_URL}${film.poster_path}` }
       : {}),

@@ -8,6 +8,7 @@ import {
 
 import { FilmCard } from "@/components/film-card";
 import { FilmFiltersBar } from "@/components/film-filter-bar";
+import { PlaylistBadge } from "@/components/playlist-badge";
 import { Screen } from "@/components/ui/screen";
 import { StatusMessage } from "@/components/ui/status-message";
 import { useFilmFilters } from "@/hooks/use-film-filters";
@@ -46,9 +47,12 @@ export default function Index() {
   // titre, recherche, genres et compteur : défilent avec la liste
   const header = (
     <View style={styles.header}>
-      <Text style={styles.title} accessibilityRole="header">
-        Rechercher
-      </Text>
+      <View style={styles.titleRow}>
+        <Text style={styles.title} accessibilityRole="header">
+          Rechercher
+        </Text>
+        <PlaylistBadge />
+      </View>
       <FilmFiltersBar filters={filters} onChange={updateFilters} />
       {state.status === "success" ? (
         <View style={styles.results}>
@@ -103,6 +107,12 @@ const styles = StyleSheet.create({
     gap: theme.spacing[18],
     paddingTop: theme.spacing[12],
     paddingBottom: theme.spacing[6],
+  },
+  // titre à gauche, badge des playlists à droite
+  titleRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   title: {
     color: theme.colors.text,

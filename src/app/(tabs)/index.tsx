@@ -44,7 +44,7 @@ export default function Index() {
       <View style={styles.cell}>
         <FilmCard
           film={item}
-          onPress={() => router.push(`/movies/${item.id}`)}
+          onPress={() => router.push(`/films/${item.id}`)}
         />
       </View>
     ),

@@ -33,9 +33,7 @@ export default function Profile() {
       ? edit.value
       : null;
   const displayName =
-    state.status === "success"
-      ? (editedName ?? state.profile.displayName)
-      : "";
+    state.status === "success" ? (editedName ?? state.profile.displayName) : "";
 
   async function handleSignOut() {
     if (saving) return;

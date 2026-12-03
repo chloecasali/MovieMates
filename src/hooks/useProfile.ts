@@ -13,9 +13,10 @@ export type ProfileState =
   | { status: "success"; profile: UserProfile };
 
 export function useProfile(uid: string | null) {
-  const [result, setResult] = useState<
-    { uid: string; state: Exclude<ProfileState, { status: "signed-out" }> } | null
-  >(null);
+  const [result, setResult] = useState<{
+    uid: string;
+    state: Exclude<ProfileState, { status: "signed-out" }>;
+  } | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {

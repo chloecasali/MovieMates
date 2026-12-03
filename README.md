@@ -48,7 +48,9 @@ URL de base par défaut : `https://kskerim.github.io/moviemates-api/api/3`. Elle
 
 Les identifiants de film sont numériques dans l'API. La recherche textuelle attend 300 ms puis filtre le catalogue complet côté client; ce catalogue est mis en cache en mémoire. Une recherche vide revient à la découverte paginée. Les filtres de genre et de période s'appliquent localement. Les genres sont convertis dans `src/data/genres.ts`.
 
-Le module Firebase est configuré, mais Firestore n'est pas encore utilisé. Les opérations sur les playlists passent par un service mock en mémoire (`src/services/playlists.ts`) : les changements ne sont pas conservés après le redémarrage de l'application.
+Les profils sont stockés dans `users/{uid}` avec Firestore. Les règles versionnées dans `firestore.rules` autorisent chaque utilisateur à lire son document, à le créer à l'inscription et à modifier son nom. Les opérations sur les playlists passent encore par un service mock en mémoire (`src/services/playlists.ts`) : les changements ne sont pas conservés après le redémarrage de l'application.
+
+Les règles Firestore doivent être publiées dans le projet Firebase pour prendre effet. `firebase.json` pointe vers `firestore.rules`, et `firebase deploy --only firestore:rules --project <project-id>` publie ce fichier en remplaçant le jeu de règles actuellement en ligne. Comme les règles existantes ne sont pas versionnées dans ce dépôt, fusionner tout bloc déjà utilisé avant publication.
 
 ## lancer le projet
 

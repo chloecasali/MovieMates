@@ -1,17 +1,48 @@
 import { Stack } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { PlaylistsProvider } from "@/context/playlists-context";
+import { AuthProvider } from "@/context/AuthContext";
+import { useAuth } from "@/hooks/useAuth";
+import { StatusMessage } from "@/components/ui/status-message";
+import { Screen } from "@/components/ui/screen";
 
 export const unstable_settings = { anchor: "(tabs)" };
 
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <PlaylistsProvider>
-        <Stack>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        </Stack>
-      </PlaylistsProvider>
+      <AuthProvider>
+        <RootStack />
+      </AuthProvider>
     </GestureHandlerRootView>
+  );
+}
+
+function RootStack() {
+  const auth = useAuth();
+  if (auth.status === "loading") {
+    return (
+      <Screen>
+        <StatusMessage kind="loading" message="Chargement de votre session…" />
+      </Screen>
+    );
+  }
+
+  const signedIn = auth.status === "signedIn";
+
+  return (
+    <PlaylistsProvider>
+      <Stack>
+        <Stack.Protected guard={signedIn} redirectTo="/login">
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="films/[id]" />
+          <Stack.Screen name="playlists/[id]" />
+          <Stack.Screen name="+not-found" />
+        </Stack.Protected>
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+        </Stack.Protected>
+      </Stack>
+    </PlaylistsProvider>
   );
 }

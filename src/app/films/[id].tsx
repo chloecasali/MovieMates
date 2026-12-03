@@ -139,8 +139,7 @@ export default function FilmDetail() {
                 </View>
               </View>
 
-              {state.film.genres.length > 0 ||
-              (state.film.rating ?? 0) > 0 ? (
+              {state.film.genres.length > 0 || (state.film.rating ?? 0) > 0 ? (
                 <View style={styles.genres}>
                   {state.film.genres.map((genre) => (
                     <View key={genre} style={styles.genreChip}>
@@ -242,10 +241,7 @@ export default function FilmDetail() {
                               {initials}
                             </AppText>
                           </View>
-                          <AppText
-                            style={styles.castName}
-                            numberOfLines={2}
-                          >
+                          <AppText style={styles.castName} numberOfLines={2}>
                             {name}
                           </AppText>
                         </View>

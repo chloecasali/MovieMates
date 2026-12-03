@@ -36,10 +36,7 @@ export function PlaylistRow({ playlist, onPress }: PlaylistRowProps) {
         {memberIds.map((memberId, index) => (
           <View
             key={memberId}
-            style={[
-              styles.avatarSlot,
-              index > 0 && styles.avatarOverlap,
-            ]}
+            style={[styles.avatarSlot, index > 0 && styles.avatarOverlap]}
           >
             <Avatar name={avatarName(memberId)} size={24} />
           </View>

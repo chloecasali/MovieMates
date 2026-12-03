@@ -184,7 +184,11 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.size[18],
     fontWeight: theme.typography.weight.bold,
   },
-  filters: { flexDirection: "row", alignItems: "center", gap: theme.spacing[8] },
+  filters: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[8],
+  },
   filterChip: {
     minHeight: 36,
     justifyContent: "center",

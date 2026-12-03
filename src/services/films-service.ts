@@ -1,5 +1,6 @@
 import { toGenres } from "@/data/genres";
 import type { Film } from "@/models/film";
+import type { Duration } from "@/models/time";
 
 const API_URL =
   process.env.EXPO_PUBLIC_MOVIES_API_URL ??
@@ -14,6 +15,7 @@ type FilmResponse = {
   release_date: string; // "AAAA-MM-JJ" ou ""
   genre_ids: number[];
   overview: string;
+  vote_average?: number;
   poster_path: string | null;
 };
 
@@ -21,6 +23,17 @@ type PageResponse = {
   page: number;
   total_pages: number;
   results: FilmResponse[];
+};
+
+export type FilmsPage = {
+  films: Film[];
+  page: number;
+  totalPages: number;
+};
+
+export type FilmDetailResponse = Omit<FilmResponse, "genre_ids"> & {
+  runtime: number | null;
+  genres: { id: number; name: string }[];
 };
 
 // seul endroit qui connaît les noms de champs de l'API
@@ -33,6 +46,9 @@ export function toFilm(film: FilmResponse): Film {
     description: film.overview,
     genres: toGenres(film.genre_ids),
     ...(year ? { year } : {}),
+    ...(typeof film.vote_average === "number"
+      ? { rating: film.vote_average }
+      : {}),
     ...(film.poster_path
       ? { coverUrl: `${IMAGE_URL}${film.poster_path}` }
       : {}),
@@ -40,10 +56,33 @@ export function toFilm(film: FilmResponse): Film {
 }
 
 // une page de 20 films
-export async function fetchFilms(page = 1): Promise<Film[]> {
+export async function fetchFilms(page = 1): Promise<FilmsPage> {
   const response = await fetch(`${API_URL}/discover/movie/${page}.json`);
   if (!response.ok)
     throw new Error(`Chargement des films impossible (${response.status})`);
   const data = (await response.json()) as PageResponse;
-  return data.results.map(toFilm);
+  return {
+    films: data.results.map(toFilm),
+    page: data.page,
+    totalPages: data.total_pages,
+  };
+}
+
+function toDuration(minutes: number): Duration {
+  return { hours: Math.floor(minutes / 60), minutes: minutes % 60 };
+}
+
+const isFilmId = (id: string) => /^\d+$/.test(id);
+
+export async function fetchFilm(id: string): Promise<Film | undefined> {
+  if (!isFilmId(id)) return undefined;
+
+  const res = await fetch(`${API_URL}/movie/${encodeURIComponent(id)}.json`);
+  if (res.status === 404) return undefined;
+  if (!res.ok) throw new Error(`Chargement du film impossible (${res.status})`);
+
+  const data = (await res.json()) as FilmDetailResponse;
+  const film = toFilm({ ...data, genre_ids: data.genres.map((g) => g.id) });
+
+  return data.runtime ? { ...film, duration: toDuration(data.runtime) } : film;
 }

@@ -1,3 +1,5 @@
+import { useCallback, useEffect } from "react";
+import { router } from "expo-router";
 import {
   FlatList,
   StyleSheet,
@@ -21,12 +23,6 @@ const NO_FILMS: Film[] = [];
 
 const keyExtractor = (film: Film) => film.id;
 
-const renderItem = ({ item }: { item: Film }) => (
-  <View style={styles.cell}>
-    <FilmCard film={item} />
-  </View>
-);
-
 // carte horizontale : 1 colonne sur téléphone, 2 dès 768 px, 3 dès 1100 px
 function columnsFor(width: number): number {
   if (width >= 1100) return 3;
@@ -38,11 +34,39 @@ const filmCount = (n: number) => `${n} film${n > 1 ? "s" : ""}`;
 
 export default function Index() {
   // hooks en haut, avant tout retour anticipé
-  const { state, reload } = useFilms();
+  const { state, reload, loadMore } = useFilms();
   const films = state.status === "success" ? state.films : NO_FILMS;
   const { filters, updateFilters, visibleFilms } = useFilmFilters(films);
   const { width } = useWindowDimensions();
   const columns = columnsFor(width);
+  const renderItem = useCallback(
+    ({ item }: { item: Film }) => (
+      <View style={styles.cell}>
+        <FilmCard
+          film={item}
+          onPress={() => router.push(`/films/${item.id}`)}
+        />
+      </View>
+    ),
+    [],
+  );
+
+  // les filtres écartent des films : le résultat cherché (un titre en Z,
+  // par exemple) peut être sur une page pas encore chargée. On charge
+  // alors toutes les pages restantes (l'API n'en a que 21).
+  const isFiltering = visibleFilms.length < films.length;
+  const searchingMore =
+    state.status === "success" &&
+    isFiltering &&
+    state.hasMore &&
+    !state.moreError;
+
+  // se redéclenche après chaque page : loadingMore repasse à false
+  const shouldLoadNext =
+    searchingMore && state.status === "success" && !state.loadingMore;
+  useEffect(() => {
+    if (shouldLoadNext) loadMore();
+  }, [shouldLoadNext, loadMore]);
 
   // titre, recherche, genres et compteur : défilent avec la liste
   const header = (
@@ -64,6 +88,22 @@ export default function Index() {
       ) : null}
     </View>
   );
+
+  // undefined et non null : ListFooterComponent n'accepte pas null
+  const footer =
+    state.status !== "success" ? undefined : searchingMore ? (
+      <StatusMessage kind="loading" message="Recherche dans tous les films…" />
+    ) : state.loadingMore ? (
+      <StatusMessage kind="loading" message="Chargement…" />
+    ) : state.moreError ? (
+      <StatusMessage
+        kind="error"
+        message={state.moreError}
+        onRetry={loadMore}
+      />
+    ) : !state.hasMore ? (
+      <StatusMessage kind="empty" message="Fin de la liste" />
+    ) : undefined;
 
   return (
     <Screen>
@@ -90,11 +130,18 @@ export default function Index() {
           keyExtractor={keyExtractor}
           renderItem={renderItem}
           ListHeaderComponent={header}
+          ListFooterComponent={footer}
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.5}
           columnWrapperStyle={columns > 1 ? styles.row : undefined}
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
-            <StatusMessage kind="empty" message="Aucun film ne correspond." />
+            // tant qu'il reste des pages à parcourir, le footer affiche
+            // le spinner : pas de « aucun film » prématuré
+            state.loadingMore || searchingMore ? undefined : (
+              <StatusMessage kind="empty" message="Aucun film ne correspond." />
+            )
           }
         />
       )}

@@ -1,13 +1,19 @@
 import { router } from "expo-router";
-import { Pressable, SectionList, StyleSheet } from "react-native";
+import { useMemo } from "react";
+import { SectionList, StyleSheet } from "react-native";
 
 import { EmptyState } from "@/components/empty-state";
+import { PlaylistRow } from "@/components/PlaylistRow";
 import { AppText } from "@/components/ui/app-text";
 import { Screen } from "@/components/ui/screen";
 import { StatusMessage } from "@/components/ui/status-message";
 import { DEMO_USER_ID } from "@/data/playlists";
 import { usePlaylists } from "@/hooks/use-playlists";
-import { groupPlaylists, Playlist, PlaylistSection } from "@/models/playlist";
+import {
+  groupPlaylists,
+  type Playlist,
+  type PlaylistSection,
+} from "@/models/playlist";
 import { theme } from "@/theme";
 
 const keyExtractor = (playlist: Playlist) => playlist.id;
@@ -15,33 +21,8 @@ const keyExtractor = (playlist: Playlist) => playlist.id;
 const openPlaylist = (id: string) =>
   router.push({ pathname: "/playlists/[id]", params: { id } });
 
-// la carte reste pure : l'écran lui passe onPress
-function PlaylistCard({
-  playlist,
-  onPress,
-}: {
-  playlist: Playlist;
-  onPress: (id: string) => void;
-}) {
-  return (
-    <Pressable
-      onPress={() => onPress(playlist.id)}
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-    >
-      <AppText style={styles.name}>{playlist.name}</AppText>
-      {playlist.description ? (
-        <AppText style={styles.description}>{playlist.description}</AppText>
-      ) : null}
-      <AppText variant="caption">
-        {playlist.visibility === "shared" ? "Partagée" : "Privée"}
-      </AppText>
-    </Pressable>
-  );
-}
-
 const renderItem = ({ item }: { item: Playlist }) => (
-  <PlaylistCard playlist={item} onPress={openPlaylist} />
+  <PlaylistRow playlist={item} onPress={openPlaylist} />
 );
 
 const renderSectionHeader = ({ section }: { section: PlaylistSection }) => (
@@ -53,10 +34,13 @@ export default function Playlists() {
 
   // le regroupement vient du modèle : l'écran ne fait que l'afficher
   // en attendant la connexion, l'utilisateur est celui des données de test
-  const sections =
-    state.status === "success"
-      ? groupPlaylists(state.playlists, DEMO_USER_ID)
-      : [];
+  const sections = useMemo(
+    () =>
+      state.status === "success"
+        ? groupPlaylists(state.playlists, DEMO_USER_ID)
+        : [],
+    [state],
+  );
 
   return (
     <Screen>
@@ -99,16 +83,4 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     backgroundColor: theme.colors.background,
   },
-  card: {
-    gap: theme.spacing[6],
-    padding: theme.spacing[16],
-    borderRadius: theme.radius[16],
-    backgroundColor: theme.colors.surface,
-  },
-  cardPressed: { backgroundColor: theme.colors.surfaceSelected },
-  name: {
-    fontSize: theme.typography.size[18],
-    fontWeight: theme.typography.weight.bold,
-  },
-  description: { color: theme.colors.muted },
 });

@@ -1,5 +1,5 @@
-import { useCallback, useEffect } from "react";
 import { router } from "expo-router";
+import { useCallback } from "react";
 import {
   FlatList,
   StyleSheet,
@@ -37,7 +37,8 @@ export default function Index() {
   // hooks en haut, avant tout retour anticipé
   const { state, reload, loadMore } = useFilms();
   const films = state.status === "success" ? state.films : NO_FILMS;
-  const { filters, updateFilters, visibleFilms } = useFilmFilters(films);
+  const { filters, updateFilters, visibleFilms, search } =
+    useFilmFilters(films);
   const { width } = useWindowDimensions();
   const columns = columnsFor(width);
   const renderItem = useCallback(
@@ -52,22 +53,9 @@ export default function Index() {
     [],
   );
 
-  // les filtres écartent des films : le résultat cherché (un titre en Z,
-  // par exemple) peut être sur une page pas encore chargée. On charge
-  // alors toutes les pages restantes (l'API n'en a que 21).
-  const isFiltering = visibleFilms.length < films.length;
-  const searchingMore =
-    state.status === "success" &&
-    isFiltering &&
-    state.hasMore &&
-    !state.moreError;
-
-  // se redéclenche après chaque page : loadingMore repasse à false
-  const shouldLoadNext =
-    searchingMore && state.status === "success" && !state.loadingMore;
-  useEffect(() => {
-    if (shouldLoadNext) loadMore();
-  }, [shouldLoadNext, loadMore]);
+  // recherche active (texte ou genre) : useFilmFilters charge les 401 films
+  // en une seule requête ; sinon, découverte paginée
+  const searching = search.state.status !== "idle";
 
   // titre, recherche, genres et compteur : défilent avec la liste
   const header = (
@@ -92,9 +80,16 @@ export default function Index() {
 
   // undefined et non null : ListFooterComponent n'accepte pas null
   const footer =
-    state.status !== "success" ? undefined : searchingMore ? (
+    state.status !== "success" ? undefined : search.state.status ===
+      "loading" ? (
       <StatusMessage kind="loading" message="Recherche dans tous les films…" />
-    ) : state.loadingMore ? (
+    ) : search.state.status === "error" ? (
+      <StatusMessage
+        kind="error"
+        message={search.state.message}
+        onRetry={search.reload}
+      />
+    ) : searching ? undefined : state.loadingMore ? (
       <StatusMessage kind="loading" message="Chargement…" />
     ) : state.moreError ? (
       <StatusMessage
@@ -132,15 +127,17 @@ export default function Index() {
           renderItem={renderItem}
           ListHeaderComponent={header}
           ListFooterComponent={footer}
-          onEndReached={loadMore}
+          onEndReached={searching ? undefined : loadMore}
           onEndReachedThreshold={0.5}
           columnWrapperStyle={columns > 1 ? styles.row : undefined}
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
-            // tant qu'il reste des pages à parcourir, le footer affiche
-            // le spinner : pas de « aucun film » prématuré
-            state.loadingMore || searchingMore ? undefined : (
+            // Le footer gère le chargement et les erreurs de recherche.
+            // Ne pas afficher un état vide tant que le résultat est inconnu.
+            state.loadingMore ||
+            search.state.status === "loading" ||
+            search.state.status === "error" ? undefined : (
               <EmptyState
                 icon="search-outline"
                 title="Aucun résultat"

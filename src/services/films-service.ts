@@ -86,3 +86,21 @@ export async function fetchFilm(id: string): Promise<Film | undefined> {
 
   return data.runtime ? { ...film, duration: toDuration(data.runtime) } : film;
 }
+
+let allFilmsPromise: Promise<Film[]> | null = null;
+
+export function fetchAllFilms(): Promise<Film[]> {
+  if (!allFilmsPromise) {
+    allFilmsPromise = fetch(`${API_URL}/discover/movie/all.json`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`Recherche impossible (${res.status})`);
+        const data = (await res.json()) as { results: FilmResponse[] };
+        return data.results.map(toFilm);
+      })
+      .catch((e: unknown) => {
+        allFilmsPromise = null; // en cas d'échec, on pourra réessayer
+        throw e;
+      });
+  }
+  return allFilmsPromise;
+}

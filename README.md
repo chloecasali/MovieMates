@@ -43,9 +43,10 @@ URL de base par défaut : `https://kskerim.github.io/moviemates-api/api/3`. Elle
 | Méthode | Route                         | Utilisation dans l'application                               |
 | ------- | ----------------------------- | ------------------------------------------------------------ |
 | `GET`   | `/discover/movie/{page}.json` | Charge une page de 20 films dans le catalogue.               |
+| `GET`   | `/discover/movie/all.json`    | Charge le catalogue complet pour la recherche locale.        |
 | `GET`   | `/movie/{id}.json`            | Charge les détails du film demandé par l'écran `/films/:id`. |
 
-Les identifiants de film sont numériques dans l'API. Le catalogue applique les filtres et la recherche côté client au fil des pages chargées. Les genres sont convertis localement dans `src/data/genres.ts`.
+Les identifiants de film sont numériques dans l'API. La recherche textuelle attend 300 ms puis filtre le catalogue complet côté client; ce catalogue est mis en cache en mémoire. Une recherche vide revient à la découverte paginée. Les filtres de genre et de période s'appliquent localement. Les genres sont convertis dans `src/data/genres.ts`.
 
 Le module Firebase est configuré, mais Firestore n'est pas encore utilisé. Les opérations sur les playlists passent par un service mock en mémoire (`src/services/playlists.ts`) : les changements ne sont pas conservés après le redémarrage de l'application.
 

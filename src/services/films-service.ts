@@ -1,5 +1,5 @@
 import { toGenres } from "@/data/genres";
-import type { Film } from "@/models/film";
+import { normalize, type Film } from "@/models/film";
 import type { Duration } from "@/models/time";
 
 const API_URL =
@@ -85,4 +85,36 @@ export async function fetchFilm(id: string): Promise<Film | undefined> {
   const film = toFilm({ ...data, genre_ids: data.genres.map((g) => g.id) });
 
   return data.runtime ? { ...film, duration: toDuration(data.runtime) } : film;
+}
+
+let allFilmsPromise: Promise<Film[]> | null = null;
+
+export function fetchAllFilms(): Promise<Film[]> {
+  if (!allFilmsPromise) {
+    allFilmsPromise = fetch(`${API_URL}/discover/movie/all.json`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`Recherche impossible (${res.status})`);
+        const data = (await res.json()) as { results: FilmResponse[] };
+        return data.results.map(toFilm);
+      })
+      .catch((e: unknown) => {
+        allFilmsPromise = null; // en cas d'échec, on pourra réessayer
+        throw e;
+      });
+  }
+  return allFilmsPromise;
+}
+
+// L'API statique ne propose pas de route de recherche : filtre son catalogue
+// complet, mis en cache après le premier chargement.
+export async function searchMovies(query: string): Promise<Film[]> {
+  const search = normalize(query.trim());
+  if (!search) return [];
+
+  const films = await fetchAllFilms();
+  return films.filter(
+    (film) =>
+      normalize(film.title).includes(search) ||
+      normalize(film.originalTitle).includes(search),
+  );
 }

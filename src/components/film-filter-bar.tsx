@@ -74,6 +74,7 @@ export function FilmFiltersBar({ filters, onChange }: FilmFiltersBarProps) {
     onChange({ genre: filters.genre === genre ? null : genre });
   const togglePeriod = (period: Period) =>
     onChange({ period: filters.period === period ? null : period });
+
   return (
     <View style={styles.bar}>
       <View style={styles.search}>
@@ -90,20 +91,42 @@ export function FilmFiltersBar({ filters, onChange }: FilmFiltersBarProps) {
         />
       </View>
 
-      <View style={styles.chips} accessibilityLabel="Période de sortie">
-        <FilterChip
-          label="Toutes"
-          selected={filters.period === null}
-          onPress={() => onChange({ period: null })}
-        />
-        {PERIODS.map((period) => (
+      <View style={styles.filterGroup}>
+        <Text style={styles.groupLabel}>Genre</Text>
+        <View style={styles.chips} accessibilityLabel="Genre">
           <FilterChip
-            key={period}
-            label={PERIOD_LABELS[period]}
-            selected={filters.period === period}
-            onPress={() => togglePeriod(period)}
+            label="Tous"
+            selected={filters.genre === null}
+            onPress={() => onChange({ genre: null })}
           />
-        ))}
+          {QUICK_GENRES.map((genre) => (
+            <FilterChip
+              key={genre}
+              label={labelOf(genre)}
+              selected={filters.genre === genre}
+              onPress={() => toggleGenre(genre)}
+            />
+          ))}
+        </View>
+      </View>
+
+      <View style={styles.filterGroup}>
+        <Text style={styles.groupLabel}>Période de sortie</Text>
+        <View style={styles.chips} accessibilityLabel="Période de sortie">
+          <FilterChip
+            label="Toutes"
+            selected={filters.period === null}
+            onPress={() => onChange({ period: null })}
+          />
+          {PERIODS.map((period) => (
+            <FilterChip
+              key={period}
+              label={PERIOD_LABELS[period]}
+              selected={filters.period === period}
+              onPress={() => togglePeriod(period)}
+            />
+          ))}
+        </View>
       </View>
     </View>
   );
@@ -117,6 +140,12 @@ const LENS_SIZE = 12;
 
 const styles = StyleSheet.create({
   bar: { gap: theme.spacing[18] },
+  filterGroup: { gap: theme.spacing[8] },
+  groupLabel: {
+    color: theme.colors.muted,
+    fontSize: theme.typography.size[13],
+    fontWeight: theme.typography.weight.semibold,
+  },
   search: {
     height: SEARCH_HEIGHT,
     flexDirection: "row",

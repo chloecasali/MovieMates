@@ -1,5 +1,4 @@
-import { useAllFilms } from "@/hooks/use-all-films";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useMovieSearch } from "@/hooks/use-movie-search";
 import {
   INITIAL_FILTERS,
   matchesFilters,
@@ -10,16 +9,19 @@ import { useState } from "react";
 
 export function useFilmFilters(films: Film[]) {
   const [filters, setFilters] = useState<FilmFilters>(INITIAL_FILTERS);
-
-  // recherche dans tous les films si un texte (après 300 ms) ou un genre est choisi
-  const debouncedQuery = useDebouncedValue(filters.query.trim(), 300);
-  const search = useAllFilms(debouncedQuery !== "" || filters.genre !== null);
+  const search = useMovieSearch(filters.query);
 
   const updateFilters = (changes: Partial<FilmFilters>) =>
     setFilters((current) => ({ ...current, ...changes }));
 
-  // filtres vides → films de la découverte ; sinon → les 401 films
-  const source = search.state.status === "success" ? search.state.films : films;
+  // La recherche porte sur le catalogue complet; une recherche vide revient
+  // à la découverte paginée fournie par useFilms.
+  const source =
+    search.state.status === "success"
+      ? search.state.films
+      : filters.query.trim() === ""
+        ? films
+        : [];
   const visibleFilms = source.filter((film) => matchesFilters(film, filters));
 
   return { filters, updateFilters, visibleFilms, search };

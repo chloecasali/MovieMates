@@ -1,5 +1,5 @@
 import { toGenres } from "@/data/genres";
-import type { Film } from "@/models/film";
+import { normalize, type Film } from "@/models/film";
 import type { Duration } from "@/models/time";
 
 const API_URL =
@@ -103,4 +103,18 @@ export function fetchAllFilms(): Promise<Film[]> {
       });
   }
   return allFilmsPromise;
+}
+
+// L'API statique ne propose pas de route de recherche : filtre son catalogue
+// complet, mis en cache après le premier chargement.
+export async function searchMovies(query: string): Promise<Film[]> {
+  const search = normalize(query.trim());
+  if (!search) return [];
+
+  const films = await fetchAllFilms();
+  return films.filter(
+    (film) =>
+      normalize(film.title).includes(search) ||
+      normalize(film.originalTitle).includes(search),
+  );
 }

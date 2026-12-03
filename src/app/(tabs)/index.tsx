@@ -53,9 +53,9 @@ export default function Index() {
     [],
   );
 
-  // recherche active (texte ou genre) : useFilmFilters charge les 401 films
-  // en une seule requête ; sinon, découverte paginée
-  const searching = search.state.status !== "idle";
+  // Une recherche textuelle filtre le catalogue complet après 300 ms;
+  // sans texte, la liste paginée reste celle de la découverte.
+  const searching = filters.query.trim() !== "";
 
   // titre, recherche, genres et compteur : défilent avec la liste
   const header = (

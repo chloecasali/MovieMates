@@ -35,9 +35,10 @@ export async function listPlaylists(
   await wait(SIMULATED_DELAY_MS);
   return store
     .filter((playlist) => playlist.memberIds.includes(userId))
-    .map(({ entries: _entries, ...playlist }) => ({
+    .map(({ entries, ...playlist }) => ({
       ...playlist,
       memberIds: [...playlist.memberIds],
+      filmCount: entries.length,
     }));
 }
 

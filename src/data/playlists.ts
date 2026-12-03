@@ -25,7 +25,7 @@ export type MockPlaylist = Playlist & { entries: PlaylistEntry[] };
 
 export const MOCK_PLAYLISTS: MockPlaylist[] = [
   {
-    id: "playlist-favorites",
+    id: "1",
     name: "À voir absolument",
     description: "Les films à ne pas manquer.",
     ownerId: DEMO_USER_ID,

@@ -16,90 +16,49 @@ MovieMates aide à choisir un film sans passer la soirée à hésiter. L'applica
 - **B · navigation et compte** : les écrans, la navigation et le compte utilisateur.
 - **C · données partagées** : les données communes à plusieurs écrans, gérées avec un Context.
 
-## API
+## écrans et adresses
 
-API **MovieMates** : fichiers JSON statiques sur GitHub Pages, gratuits et sans clé.
-Source : https://github.com/kskerim/moviemates-api
+Les groupes entre parenthèses, comme `(tabs)`, organisent la navigation sans apparaître dans l'adresse. Les adresses des écrans peuvent être ouvertes directement dans la version web.
 
-| Route                                                      | Contenu                                |
-| ---------------------------------------------------------- | -------------------------------------- |
-| `https://kskerim.github.io/moviemates-api/api/movies.json` | les 401 films                          |
-| `https://kskerim.github.io/moviemates-api/api/genres.json` | les 19 genres et leur libellé français |
+| Écran / rôle           | URL                                | Fichier                        |
+| ---------------------- | ---------------------------------- | ------------------------------ |
+| Découvrir (catalogue)  | `/`                                | `src/app/(tabs)/index.tsx`     |
+| Playlists              | `/playlists`                       | `src/app/(tabs)/playlists.tsx` |
+| Détail playlist        | `/playlists/:id`                   | `src/app/playlists/[id].tsx`   |
+| Match                  | `/match`                           | `src/app/(tabs)/match.tsx`     |
+| Profil                 | `/profile`                         | `src/app/(tabs)/profile.tsx`   |
+| Détail film            | `/films/:id` (ex. `/films/550`)    | `src/app/films/[id].tsx`       |
+| Page introuvable       | toute URL sans écran correspondant | `src/app/+not-found.tsx`       |
+| Navigation racine      | —                                  | `src/app/_layout.tsx`          |
+| Navigation par onglets | —                                  | `src/app/(tabs)/_layout.tsx`   |
 
-Recherche et détail : pour l'instant, l'app charge la liste une fois, puis filtre et cherche par `id` en local.
-Évolution prévue : reprendre la sémantique de TMDB v3 (discover, search, movie/{id}, genre/movie/list).
+Les deux fichiers `_layout.tsx` configurent les navigateurs et n'ont pas d'adresse dédiée. `+not-found.tsx` affiche le repli pour une adresse inconnue.
 
-### Champs utilisés
+## API des films
 
-| Champ               | Type                 | Remarque                               |
-| ------------------- | -------------------- | -------------------------------------- |
-| `id`                | texte                | identifiant IMDb (`tt0068646`), unique |
-| `title`             | texte                | titre français                         |
-| `original_title`    | texte                |                                        |
-| `year`              | nombre ou `null`     | null sur 2 films                       |
-| `runtime_minutes`   | nombre ou `null`     | null sur 2 films                       |
-| `genres`            | liste d'identifiants | au moins un, voir `genres.json`        |
-| `directors`, `cast` | listes de textes     | peuvent être vides                     |
-| `description`       | texte ou `null`      | une ligne, pas un vrai résumé          |
-| `poster_url`        | texte                | toujours présent (affiches IMDb)       |
+L'application charge les films depuis l'API **MovieMates**, hébergée sur GitHub Pages et sans clé. [Code de l'API](https://github.com/kskerim/moviemates-api)
 
-Pas de note dans les données : le filtre par note et `RatingBadge` attendront l'adaptation de l'API.
+URL de base par défaut : `https://kskerim.github.io/moviemates-api/api/3`. Elle peut être remplacée avec la variable `EXPO_PUBLIC_MOVIES_API_URL`.
 
-## Firebase
+| Méthode | Route                         | Utilisation dans l'application                               |
+| ------- | ----------------------------- | ------------------------------------------------------------ |
+| `GET`   | `/discover/movie/{page}.json` | Charge une page de 20 films dans le catalogue.               |
+| `GET`   | `/movie/{id}.json`            | Charge les détails du film demandé par l'écran `/films/:id`. |
 
-Connexion par e-mail et trois collections Firestore, une par partie.
+Les identifiants de film sont numériques dans l'API. Le catalogue applique les filtres et la recherche côté client au fil des pages chargées. Les genres sont convertis localement dans `src/data/genres.ts`.
 
-```
-users/{uid}                                 B · profil
-playlists/{playlistId}                      C · playlists
-playlists/{playlistId}/entries/{filmId}     A · films d'une playlist
-```
-
-Les dates sont rangées en nombre de millisecondes (`Date.now()`). Un champ facultatif est absent du document quand il est vide.
-
-### users/{uid}
-
-| Champ         | Type   | Remarque                   |
-| ------------- | ------ | -------------------------- |
-| `displayName` | texte  | nom affiché aux autres     |
-| `email`       | texte  |                            |
-| `createdAt`   | nombre | date de création du compte |
-
-### playlists/{playlistId}
-
-| Champ         | Type                  | Remarque                            |
-| ------------- | --------------------- | ----------------------------------- |
-| `name`        | texte                 |                                     |
-| `description` | texte, facultatif     |                                     |
-| `ownerId`     | texte                 | `uid` du créateur                   |
-| `memberIds`   | liste de textes       | `uid` des membres, créateur compris |
-| `visibility`  | `private` ou `shared` |                                     |
-| `inviteCode`  | texte, facultatif     | code pour rejoindre une playlist    |
-| `createdAt`   | nombre                |                                     |
-
-### playlists/{playlistId}/entries/{filmId}
-
-L'identifiant du document est celui du film. Le titre, l'année, les genres et l'affiche sont recopiés depuis l'API pour afficher la playlist sans la rappeler.
-
-| Champ      | Type               | Remarque                      |
-| ---------- | ------------------ | ----------------------------- |
-| `title`    | texte              |                               |
-| `year`     | nombre, facultatif |                               |
-| `genres`   | liste de textes    | genres de l'app               |
-| `coverUrl` | texte, facultatif  |                               |
-| `addedBy`  | texte              | `uid` de qui a ajouté le film |
-| `addedAt`  | nombre             |                               |
+Le module Firebase est configuré, mais Firestore n'est pas encore utilisé. Les opérations sur les playlists passent par un service mock en mémoire (`src/services/playlists.ts`) : les changements ne sont pas conservés après le redémarrage de l'application.
 
 ## lancer le projet
 
 ```
 npm install
-npx expo start
+npm run web
 ```
 
-Dans le terminal, `w` ouvre la version web sur http://localhost:8081. Sur téléphone, il faut scanner le QR code avec Expo Go, sur le même réseau Wi-Fi que l'ordinateur.
+La version web est disponible sur http://localhost:8081. Pour lancer le serveur Expo puis choisir une plateforme depuis le terminal, utiliser `npx expo start` ; `w` ouvre alors la version web. Sur téléphone, scanner le QR code avec Expo Go, sur le même réseau Wi-Fi que l'ordinateur.
 
-`npx tsc --noEmit` vérifie les types sans lancer l'application.
+`npm run typecheck` vérifie les types sans lancer l'application et `npm run lint` lance le lint.
 
 ## Avant de push
 

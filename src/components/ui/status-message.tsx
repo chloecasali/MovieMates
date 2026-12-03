@@ -7,9 +7,9 @@ import { theme } from "@/theme";
 type StatusMessageProps =
   | { kind: "loading"; message?: string }
   | { kind: "error"; message: string; onRetry?: () => void }
-  | { kind: "empty"; message: string };
+  | { kind: "info"; message: string };
 
-// Vue pure : chargement, erreur avec « Réessayer », ou liste vide
+// Vue pure : chargement, erreur avec « Réessayer », ou information
 export function StatusMessage(props: StatusMessageProps) {
   return (
     <View style={styles.box} accessibilityLiveRegion="polite">

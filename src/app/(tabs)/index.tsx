@@ -9,6 +9,7 @@ import {
 } from "react-native";
 
 import { FilmCard } from "@/components/film-card";
+import { EmptyState } from "@/components/empty-state";
 import { FilmFiltersBar } from "@/components/film-filter-bar";
 import { PlaylistBadge } from "@/components/playlist-badge";
 import { Screen } from "@/components/ui/screen";
@@ -102,7 +103,7 @@ export default function Index() {
         onRetry={loadMore}
       />
     ) : !state.hasMore ? (
-      <StatusMessage kind="empty" message="Fin de la liste" />
+      <StatusMessage kind="info" message="Fin de la liste" />
     ) : undefined;
 
   return (
@@ -140,7 +141,11 @@ export default function Index() {
             // tant qu'il reste des pages à parcourir, le footer affiche
             // le spinner : pas de « aucun film » prématuré
             state.loadingMore || searchingMore ? undefined : (
-              <StatusMessage kind="empty" message="Aucun film ne correspond." />
+              <EmptyState
+                icon="search-outline"
+                title="Aucun résultat"
+                message="Aucun film ne correspond aux filtres sélectionnés."
+              />
             )
           }
         />

@@ -1,5 +1,6 @@
 import { FlatList, StyleSheet, View } from "react-native";
 
+import { EmptyState } from "@/components/empty-state";
 import { AppText } from "@/components/ui/app-text";
 import { Screen } from "@/components/ui/screen";
 import { StatusMessage } from "@/components/ui/status-message";
@@ -42,9 +43,10 @@ export default function Playlists() {
           renderItem={({ item }) => <PlaylistCard playlist={item} />}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
-            <StatusMessage
-              kind="empty"
-              message="Aucune playlist pour le moment."
+            <EmptyState
+              icon="albums-outline"
+              title="Aucune playlist"
+              message="Tes playlists apparaîtront ici."
             />
           }
         />

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import { Playlist, PlaylistEntry } from "@/models/playlist";
 import { getPlaylist } from "@/services/playlists";
 
@@ -11,10 +12,10 @@ export type PlaylistState =
 
 export function usePlaylist(id: string) {
   const [state, setState] = useState<PlaylistState>({ status: "loading" });
-  const [attempt, setAttempt] = useState(0);
 
-  // id est une dépendance de l'effet : changer de playlist recharge les données
-  useEffect(() => {
+  // useCallback garde la même fonction tant que id ne change pas,
+  // sinon useFocusEffect relancerait le chargement à chaque rendu
+  const load = useCallback(() => {
     let cancelled = false;
     getPlaylist(id)
       .then((found) => {
@@ -33,14 +34,19 @@ export function usePlaylist(id: string) {
             message: "Échec du chargement de la playlist",
           });
       });
+    // appelée quand on quitte l'écran : une réponse arrivée après est ignorée
     return () => {
       cancelled = true;
     };
-  }, [id, attempt]);
+  }, [id]);
+
+  // l'écran reste monté quand on ouvre un film par-dessus : au retour, useEffect
+  // ne repasserait pas, useFocusEffect recharge la playlist à chaque focus
+  useFocusEffect(load);
 
   const reload = () => {
     setState({ status: "loading" });
-    setAttempt((n) => n + 1);
+    load();
   };
 
   return { state, reload };

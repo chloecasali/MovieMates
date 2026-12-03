@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { Poster } from "@/components/poster";
 import { GENRE_TYPE_LABELS, type Film } from "@/models/film";
 import { theme } from "@/theme";
 
@@ -19,20 +19,9 @@ function filmSubtitle(film: Film): string {
     .join(" · ");
 }
 
-// même film → même couleur d'affiche de secours, à chaque rendu
-function posterColor(id: string): string {
-  const palette = theme.colors.posters;
-  let sum = 0;
-  for (const char of id) sum += char.charCodeAt(0);
-  return palette[sum % palette.length];
-}
-
 // Vue pure : affiche 80×80, titre, année et genre, bouton « + » (maquette « Container »)
 export function FilmCard({ film, onPress, onAdd }: FilmCardProps) {
-  // état d'affichage seulement : l'image n'a pas pu être chargée
-  const [coverFailed, setCoverFailed] = useState(false);
   const subtitle = filmSubtitle(film);
-  const showCover = film.coverUrl !== undefined && !coverFailed;
 
   return (
     <View style={styles.container}>
@@ -45,26 +34,13 @@ export function FilmCard({ film, onPress, onAdd }: FilmCardProps) {
         onPress={onPress}
         style={({ pressed }) => [styles.link, pressed && styles.pressed]}
       >
-        {showCover ? (
-          <Image
-            source={{ uri: film.coverUrl }}
-            onError={() => setCoverFailed(true)}
-            resizeMode="cover"
-            style={styles.cover}
-          />
-        ) : (
-          <View
-            style={[
-              styles.cover,
-              styles.coverFallback,
-              { backgroundColor: posterColor(film.id) },
-            ]}
-          >
-            <Text style={styles.coverLabel} numberOfLines={3}>
-              {film.title.toUpperCase()}
-            </Text>
-          </View>
-        )}
+        <Poster
+          id={film.id}
+          title={film.title}
+          uri={film.coverUrl}
+          width={COVER_SIZE}
+          height={COVER_SIZE}
+        />
 
         <View style={styles.texts}>
           <Text style={styles.title} numberOfLines={2}>
@@ -114,23 +90,6 @@ const styles = StyleSheet.create({
     gap: theme.spacing[14],
   },
   pressed: { opacity: 0.7 },
-  cover: {
-    width: COVER_SIZE,
-    height: COVER_SIZE,
-    borderRadius: theme.radius[8],
-  },
-  coverFallback: {
-    justifyContent: "flex-end",
-    alignItems: "flex-start",
-    padding: theme.spacing[6],
-  },
-  coverLabel: {
-    color: theme.colors.onPrimary,
-    opacity: 0.88,
-    fontSize: 9,
-    lineHeight: 9,
-    fontWeight: theme.typography.weight.bold,
-  },
   texts: {
     flex: 1,
     minWidth: 0,

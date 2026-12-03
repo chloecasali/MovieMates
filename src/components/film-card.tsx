@@ -39,7 +39,6 @@ export function FilmCard({ film, onPress, onAdd }: FilmCardProps) {
           title={film.title}
           uri={film.coverUrl}
           width={COVER_SIZE}
-          height={COVER_SIZE}
         />
 
         <View style={styles.texts}>

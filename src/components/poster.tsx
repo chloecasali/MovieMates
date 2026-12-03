@@ -8,8 +8,7 @@ type PosterProps = {
   id: string;
   title: string;
   uri?: string;
-  width: number;
-  height: number;
+  width?: number;
 };
 
 // même film → même couleur d'affiche de secours, à chaque rendu
@@ -22,16 +21,17 @@ function posterColor(id: string): string {
 
 // Vue pure : l'affiche du film, ou un fond coloré avec le titre
 // si l'adresse manque ou si l'image ne se charge pas
-export function Poster({ id, title, uri, width, height }: PosterProps) {
+export function Poster({ id, title, uri, width = 120 }: PosterProps) {
   // état d'affichage seulement : l'image n'a pas pu être chargée
-  const [failed, setFailed] = useState(false);
-  const size = { width, height };
+  const [failedUri, setFailedUri] = useState<string>();
+  const imageFailed = uri !== undefined && failedUri === uri;
+  const size = { width, aspectRatio: 2 / 3 };
 
-  if (uri !== undefined && !failed) {
+  if (uri && !imageFailed) {
     return (
       <Image
         source={{ uri }}
-        onError={() => setFailed(true)}
+        onError={() => setFailedUri(uri)}
         resizeMode="cover"
         style={[styles.poster, size]}
         accessibilityLabel={`Affiche de ${title}`}
@@ -62,7 +62,7 @@ export function Poster({ id, title, uri, width, height }: PosterProps) {
 }
 
 const styles = StyleSheet.create({
-  poster: { borderRadius: theme.radius[8] },
+  poster: { borderRadius: theme.radius[8], overflow: "hidden" },
   fallback: {
     justifyContent: "flex-end",
     alignItems: "flex-start",

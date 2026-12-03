@@ -4,6 +4,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 
+import { EmptyState } from "@/components/empty-state";
 import { AppText } from "@/components/ui/app-text";
 import { Screen } from "@/components/ui/screen";
 import { StatusMessage } from "@/components/ui/status-message";
@@ -42,7 +43,11 @@ export default function FilmDetail() {
         {state.status === "loading" ? (
           <StatusMessage kind="loading" message="Chargement du film…" />
         ) : state.status === "not-found" ? (
-          <StatusMessage kind="empty" message="Ce film est introuvable." />
+          <EmptyState
+            icon="film-outline"
+            title="Film introuvable"
+            message="Ce film est introuvable."
+          />
         ) : state.status === "error" ? (
           <StatusMessage
             kind="error"

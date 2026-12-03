@@ -9,6 +9,7 @@ export type Playlist = {
   ownerId: string;
   memberIds: string[];
   visibility: Visibility;
+  filmCount?: number;
   inviteCode?: string;
   createdAt: Date;
 };

@@ -82,9 +82,33 @@ export const GENRE_TYPE_LABELS: Record<Genre, string> = {
   autre: "Autre",
 };
 
+export type Period = "avant-1960" | "1960-1979" | "1980-1999" | "depuis-2000";
+
+export const PERIODS: Period[] = [
+  "avant-1960",
+  "1960-1979",
+  "1980-1999",
+  "depuis-2000",
+];
+
+export const PERIOD_LABELS: Record<Period, string> = {
+  "avant-1960": "Avant 1960",
+  "1960-1979": "1960–79",
+  "1980-1999": "1980–99",
+  "depuis-2000": "2000+",
+};
+
+export function periodOf(year: number): Period {
+  if (year < 1960) return "avant-1960";
+  if (year < 1980) return "1960-1979";
+  if (year < 2000) return "1980-1999";
+  return "depuis-2000";
+}
+
 export type FilmFilters = {
   query: string;
   genre: Genre | null;
+  period: Period | null;
   // onlyAvailable: boolean; // en attente de données de plateformes dans l'API
 };
 
@@ -103,6 +127,7 @@ export function normalize(text: string): string {
 export const INITIAL_FILTERS: FilmFilters = {
   query: "",
   genre: null,
+  period: null,
   // onlyAvailable: false,
 };
 
@@ -117,5 +142,9 @@ export function matchesFilters(film: Film, filters: FilmFilters): boolean {
   // disponible = au moins une plateforme connue (à réactiver avec onlyAvailable)
   // const matchesAvailability =
   //   !filters.onlyAvailable || (film.plateform?.length ?? 0) > 0;
-  return matchesQuery && matchesGenre; // && matchesAvailability
+  const matchesPeriod =
+    filters.period === null ||
+    (!!film.year && periodOf(film.year) === filters.period);
+
+  return matchesQuery && matchesGenre && matchesPeriod; // && matchesAvailability
 }

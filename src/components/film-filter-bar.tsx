@@ -1,6 +1,13 @@
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
-import { GENRE_TYPE_LABELS, type FilmFilters, type Genre } from "@/models/film";
+import {
+  GENRE_TYPE_LABELS,
+  PERIODS,
+  PERIOD_LABELS,
+  type FilmFilters,
+  type Genre,
+  type Period,
+} from "@/models/film";
 import { theme } from "@/theme";
 
 type FilmFiltersBarProps = {
@@ -65,7 +72,8 @@ export function FilmFiltersBar({ filters, onChange }: FilmFiltersBarProps) {
   // un second appui sur le genre sélectionné revient à « Tout »
   const toggleGenre = (genre: Genre) =>
     onChange({ genre: filters.genre === genre ? null : genre });
-
+  const togglePeriod = (period: Period) =>
+    onChange({ period: filters.period === period ? null : period });
   return (
     <View style={styles.bar}>
       <View style={styles.search}>
@@ -82,18 +90,18 @@ export function FilmFiltersBar({ filters, onChange }: FilmFiltersBarProps) {
         />
       </View>
 
-      <View style={styles.chips}>
+      <View style={styles.chips} accessibilityLabel="Période de sortie">
         <FilterChip
-          label="Tout"
-          selected={filters.genre === null}
-          onPress={() => onChange({ genre: null })}
+          label="Toutes"
+          selected={filters.period === null}
+          onPress={() => onChange({ period: null })}
         />
-        {QUICK_GENRES.map((genre) => (
+        {PERIODS.map((period) => (
           <FilterChip
-            key={genre}
-            label={labelOf(genre)}
-            selected={filters.genre === genre}
-            onPress={() => toggleGenre(genre)}
+            key={period}
+            label={PERIOD_LABELS[period]}
+            selected={filters.period === period}
+            onPress={() => togglePeriod(period)}
           />
         ))}
       </View>

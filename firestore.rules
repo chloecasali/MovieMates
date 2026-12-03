@@ -35,5 +35,54 @@ service cloud.firestore {
         && request.resource.data.displayName.size() > 0;
       allow delete: if false;
     }
+
+    // une playlist n'est visible que par ses membres, créateur compris
+    match /playlists/{playlistId} {
+      function signedIn() {
+        return request.auth != null;
+      }
+
+      function isMember() {
+        return signedIn() && request.auth.uid in resource.data.memberIds;
+      }
+
+      // forme du document envoyé, d'après le schéma du README
+      function isValidPlaylist() {
+        return request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 60
+          && request.resource.data.visibility in ['private', 'shared']
+          && request.resource.data.memberIds is list
+          && request.resource.data.createdAt is int;
+      }
+
+      allow read: if isMember();
+      // on ne crée une playlist que pour soi, seul membre au départ
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid]
+        && isValidPlaylist();
+      // un membre renomme ou décrit la playlist, sans changer le créateur ni les membres
+      allow update: if isMember()
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.memberIds == resource.data.memberIds
+        && isValidPlaylist();
+      allow delete: if signedIn() && request.auth.uid == resource.data.ownerId;
+
+      // les films d'une playlist : mêmes droits que la playlist parente
+      match /entries/{filmId} {
+        function isPlaylistMember() {
+          return signedIn() && request.auth.uid in
+            get(/databases/$(database)/documents/playlists/$(playlistId)).data.memberIds;
+        }
+
+        allow read, delete: if isPlaylistMember();
+        allow create: if isPlaylistMember()
+          && request.resource.data.title is string
+          && request.resource.data.genres is list
+          && request.resource.data.addedBy == request.auth.uid
+          && request.resource.data.addedAt is int;
+      }
+    }
   }
 }

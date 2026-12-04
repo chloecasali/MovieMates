@@ -1,0 +1,68 @@
+import { collection, doc, getDoc, writeBatch } from "firebase/firestore";
+import { generateCode } from "@/models/invite";
+import { db } from "@/services/firebase";
+
+const invitesCollection = collection(db, "invites");
+const MAX_CODE_ATTEMPTS = 10;
+
+// Vérifie qu'un code n'est pas déjà utilisé avant de préparer le batch.
+async function generateAvailableCode(): Promise<string> {
+  for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt++) {
+    const code = generateCode();
+    const inviteSnapshot = await getDoc(doc(invitesCollection, code));
+    if (!inviteSnapshot.exists()) return code;
+  }
+
+  throw new Error("Impossible de générer un code d'invitation disponible.");
+}
+
+// le propriétaire passe sa playlist en partagée ; renvoie le code à transmettre
+export async function sharePlaylist(
+  playlistId: string,
+  uid: string,
+): Promise<string> {
+  const code = await generateAvailableCode();
+  const batch = writeBatch(db);
+  batch.set(doc(invitesCollection, code), {
+    playlistId,
+    createdBy: uid,
+    createdAt: Date.now(),
+  });
+  batch.update(doc(db, "playlists", playlistId), {
+    visibility: "shared",
+    inviteCode: code,
+  });
+  await batch.commit();
+  return code;
+}
+
+// un nouveau code remplace l'ancien, qui est supprimé : l'ancien lien ne marche plus
+export async function regenerateCode(
+  playlistId: string,
+  uid: string,
+  oldCode: string,
+): Promise<string> {
+  const oldInviteRef = doc(invitesCollection, oldCode);
+  const oldInviteSnapshot = await getDoc(oldInviteRef);
+  if (
+    oldInviteSnapshot.exists() &&
+    oldInviteSnapshot.data().playlistId !== playlistId
+  ) {
+    throw new Error("Le code d'invitation ne correspond pas à cette playlist.");
+  }
+
+  const code = await generateAvailableCode();
+  const batch = writeBatch(db);
+  if (oldInviteSnapshot.exists()) batch.delete(oldInviteRef);
+  batch.set(doc(invitesCollection, code), {
+    playlistId,
+    createdBy: uid,
+    createdAt: Date.now(),
+  });
+  batch.update(doc(db, "playlists", playlistId), {
+    visibility: "shared",
+    inviteCode: code,
+  });
+  await batch.commit();
+  return code;
+}

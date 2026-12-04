@@ -60,5 +60,76 @@ service cloud.firestore {
         allow update: if isPlaylistMember();
       }
     }
+
+    // une playlist n'est visible que par ses membres, créateur compris
+    match /playlists/{playlistId} {
+      function signedIn() {
+        return request.auth != null;
+      }
+
+      function isMember() {
+        return signedIn() && request.auth.uid in resource.data.memberIds;
+      }
+
+      // forme du document envoyé, d'après le schéma du README
+      function isValidPlaylist() {
+        return request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 60
+          && request.resource.data.visibility in ['private', 'shared']
+          && request.resource.data.memberIds is list
+          && request.resource.data.createdAt is int;
+      }
+
+      allow read: if isMember();
+      // on ne crée une playlist que pour soi, seul membre au départ
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid]
+        && isValidPlaylist();
+      // un membre renomme ou décrit la playlist, sans changer le créateur ni les membres.
+      // le partage (visibilité et code) reste réservé au créateur
+      allow update: if isMember()
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.memberIds == resource.data.memberIds
+        && isValidPlaylist()
+        && (request.auth.uid == resource.data.ownerId
+          || !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['visibility', 'inviteCode']));
+      allow delete: if signedIn() && request.auth.uid == resource.data.ownerId;
+
+      // les films d'une playlist : mêmes droits que la playlist parente
+      match /entries/{filmId} {
+        function isPlaylistMember() {
+          return signedIn() && request.auth.uid in
+            get(/databases/$(database)/documents/playlists/$(playlistId)).data.memberIds;
+        }
+
+        allow read, delete: if isPlaylistMember();
+        allow create: if isPlaylistMember()
+          && request.resource.data.title is string
+          && request.resource.data.genres is list
+          && request.resource.data.addedBy == request.auth.uid
+          && request.resource.data.addedAt is int;
+      }
+    }
+
+    // invites/{code} pointe vers une playlist partagée
+    match /invites/{code} {
+      function ownsPlaylist(playlistId) {
+        return request.auth != null
+          && get(/databases/$(database)/documents/playlists/$(playlistId)).data.ownerId
+            == request.auth.uid;
+      }
+
+      // un code précis se lit par tout connecté, la liste des codes jamais
+      allow get: if request.auth != null;
+      allow list: if false;
+      // pas de règle update : un code déjà pris ne peut pas être écrasé
+      allow create: if ownsPlaylist(request.resource.data.playlistId)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt is int;
+      allow delete: if ownsPlaylist(resource.data.playlistId);
+    }
   }
 }

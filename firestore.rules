@@ -31,21 +31,26 @@ service cloud.firestore {
           && request.resource.data.createdAt is int;
       }
 
-      // l'ajout d'un membre requiert un code d'invitation valide pour cette playlist
+      // le code donné par qui rejoint, rangé sous son uid : un code déjà écrit
+      // par un autre membre ne sert pas à quelqu'un qui ne le connaît pas
+      function joinCode() {
+        return request.resource.data.joinCodes[request.auth.uid];
+      }
+
+      // rejoindre : on ne s'ajoute que soi-même, avec un code valide pour cette playlist
       function isValidInviteJoin() {
         return signedIn()
-          && request.resource.data.keys().hasAny(['joinCode'])
-          && request.resource.data.joinCode is string
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['memberIds', 'joinCode'])
+            .hasOnly(['memberIds', 'joinCodes'])
           && request.resource.data.memberIds is list
-          && request.resource.data.memberIds.hasAll(resource.data.memberIds)
           && request.auth.uid in request.resource.data.memberIds
-          && (request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
-            || (request.auth.uid in resource.data.memberIds
-              && request.resource.data.memberIds.size() == resource.data.memberIds.size()))
-          && exists(/databases/$(database)/documents/invites/$(request.resource.data.joinCode))
-          && get(/databases/$(database)/documents/invites/$(request.resource.data.joinCode)).data.playlistId == playlistId
+          && request.resource.data.memberIds.toSet()
+            .difference(resource.data.memberIds.toSet()).hasOnly([request.auth.uid])
+          && resource.data.memberIds.toSet()
+            .difference(request.resource.data.memberIds.toSet()).size() == 0
+          && joinCode() is string
+          && exists(/databases/$(database)/documents/invites/$(joinCode()))
+          && get(/databases/$(database)/documents/invites/$(joinCode())).data.playlistId == playlistId
           && isValidPlaylist();
       }
 

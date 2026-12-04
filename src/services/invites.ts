@@ -26,7 +26,8 @@ export async function joinWithCode(
   const { playlistId } = inviteSnapshot.data() as { playlistId: string };
   await updateDoc(doc(db, "playlists", playlistId), {
     memberIds: arrayUnion(uid),
-    joinCode: code,
+    // rangé sous l'uid : les règles vérifient que chacun donne lui-même un code valide
+    [`joinCodes.${uid}`]: code,
   });
   return playlistId;
 }

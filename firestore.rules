@@ -147,6 +147,111 @@ service cloud.firestore {
       }
     }
 
+    // Les sessions sont visibles par leurs membres figés et les membres
+    // actuels de la playlist. Seuls les membres figés peuvent voter.
+    match /sessions/{sessionId} {
+      function signedIn() {
+        return request.auth != null;
+      }
+
+      function isPlaylistMember(playlistId) {
+        return signedIn() && request.auth.uid in
+          get(/databases/$(database)/documents/playlists/$(playlistId)).data.memberIds;
+      }
+
+      function canReadSession() {
+        return signedIn()
+          && (request.auth.uid in resource.data.memberIds
+            || isPlaylistMember(resource.data.playlistId));
+      }
+
+      function isValidSession() {
+        return request.resource.data.playlistId is string
+          && isPlaylistMember(request.resource.data.playlistId)
+          && request.resource.data.memberIds ==
+            get(/databases/$(database)/documents/playlists/$(request.resource.data.playlistId)).data.memberIds
+          && request.auth.uid in request.resource.data.memberIds
+          && request.resource.data.candidateIds is list
+          && request.resource.data.candidateIds.size() > 0
+          && request.resource.data.status == 'open'
+          && request.resource.data.createdAt is int
+          // Toute session créée doit remplacer le verrou dans la même écriture.
+          && getAfter(/databases/$(database)/documents/sessionLocks/$(request.resource.data.playlistId)).data.sessionId == sessionId;
+      }
+
+      allow read: if canReadSession();
+      allow create: if signedIn() && isValidSession();
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.memberIds
+        && resource.data.status == 'open'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'matchedFilmId'])
+        && ((request.resource.data.status == 'closed'
+              && !request.resource.data.keys().hasAny(['matchedFilmId']))
+          || (request.resource.data.status == 'matched'
+              && request.resource.data.matchedFilmId is string
+              && resource.data.candidateIds.hasAny([request.resource.data.matchedFilmId])));
+      allow delete: if false;
+
+      match /votes/{voteId} {
+        function sessionData() {
+          return get(/databases/$(database)/documents/sessions/$(sessionId)).data;
+        }
+
+        function canReadVotes() {
+          return request.auth != null
+            && (request.auth.uid in sessionData().memberIds
+              || request.auth.uid in get(/databases/$(database)/documents/playlists/$(sessionData().playlistId)).data.memberIds);
+        }
+
+        function isValidVote() {
+          return request.auth != null
+            && sessionData().status == 'open'
+            && request.auth.uid in sessionData().memberIds
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.filmId is string
+            && sessionData().candidateIds.hasAny([request.resource.data.filmId])
+            && voteId == request.auth.uid + '_' + request.resource.data.filmId
+            && request.resource.data.liked is bool
+            && request.resource.data.createdAt is int;
+        }
+
+        allow read: if canReadVotes();
+        allow create, update: if isValidVote();
+        allow delete: if false;
+      }
+    }
+
+    // Un verrou déterministe par playlist sérialise startSession. Le pointeur
+    // ne change que lorsque la session précédente est terminée.
+    match /sessionLocks/{playlistId} {
+      function isPlaylistMember() {
+        return request.auth != null && request.auth.uid in
+          get(/databases/$(database)/documents/playlists/$(playlistId)).data.memberIds;
+      }
+
+      function pointsToOpenSession() {
+        return request.resource.data.playlistId == playlistId
+          && request.resource.data.sessionId is string
+          && request.resource.data.updatedAt is int
+          && getAfter(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.playlistId == playlistId
+          && getAfter(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.status == 'open'
+          && request.auth.uid in getAfter(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.memberIds;
+      }
+
+      function previousSessionIsFinished() {
+        return resource.data.sessionId is string
+          && get(/databases/$(database)/documents/sessions/$(resource.data.sessionId)).data.status != 'open';
+      }
+
+      allow read: if isPlaylistMember();
+      allow create: if isPlaylistMember() && pointsToOpenSession();
+      allow update: if isPlaylistMember()
+        && previousSessionIsFinished()
+        && pointsToOpenSession();
+      allow delete: if false;
+    }
+
     // invites/{code} pointe vers une playlist partagée
     match /invites/{code} {
       function ownsPlaylist(playlistId) {

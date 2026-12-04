@@ -3,6 +3,7 @@ import { FlatList, StyleSheet, View } from "react-native";
 
 import { EmptyState } from "@/components/empty-state";
 import { EntryRow } from "@/components/EntryRow";
+import { InviteButton } from "@/components/InviteButton";
 import { AppText } from "@/components/ui/app-text";
 import { Screen } from "@/components/ui/screen";
 import { StatusMessage } from "@/components/ui/status-message";
@@ -41,6 +42,9 @@ function PlaylistHeader({
         {playlist.visibility === "shared" ? "Partagée" : "Privée"} ·{" "}
         {filmCount(count)}
       </AppText>
+      {playlist.visibility === "shared" && playlist.inviteCode ? (
+        <InviteButton code={playlist.inviteCode} />
+      ) : null}
     </View>
   );
 }

@@ -7,7 +7,7 @@ import { PlaylistRow } from "@/components/PlaylistRow";
 import { AppText } from "@/components/ui/app-text";
 import { Screen } from "@/components/ui/screen";
 import { StatusMessage } from "@/components/ui/status-message";
-import { usePlaylists } from "@/hooks/use-playlists";
+import { usePlaylistsContext } from "@/hooks/use-playlists-context";
 import {
   groupPlaylists,
   type Playlist,
@@ -51,7 +51,7 @@ function renderSectionHeader({ section }: { section: PlaylistSection }) {
 }
 
 export default function Playlists() {
-  const { state, userId, reload } = usePlaylists();
+  const { state, userId, reload } = usePlaylistsContext();
   const [filter, setFilter] = useState<PlaylistFilter>("all");
 
   // le regroupement reste dans le modèle ; l'écran applique seulement le filtre choisi

@@ -4,12 +4,15 @@ import {
   doc,
   DocumentData,
   FirestoreError,
+  getDoc,
+  getDocs,
   onSnapshot,
   orderBy,
   query,
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from "firebase/firestore";
 import type { Playlist, PlaylistEntry, Visibility } from "@/models/playlist";
 import { db } from "@/services/firebase";
@@ -102,18 +105,41 @@ export function subscribeToEntries(
   );
 }
 
+// Renvoie une playlist et ses films pour les usages qui ne nécessitent pas
+// d'écoute temps réel.
+export async function getPlaylist(
+  playlistId: string,
+): Promise<(Playlist & { entries: PlaylistEntry[] }) | undefined> {
+  const playlistSnapshot = await getDoc(doc(playlistsCollection, playlistId));
+  if (!playlistSnapshot.exists()) return undefined;
+
+  const entriesSnapshot = await getDocs(
+    query(entriesOf(playlistId), orderBy("addedAt", "desc")),
+  );
+  return {
+    ...toPlaylist(playlistSnapshot.id, playlistSnapshot.data()),
+    entries: entriesSnapshot.docs.map((entry) =>
+      toEntry(entry.id, entry.data()),
+    ),
+  };
+}
+
 // le créateur est le seul membre au départ ; renvoie l'identifiant créé
 export async function createPlaylist(
-  uid: string,
-  input: { name: string; description?: string; visibility: Visibility },
+  input: {
+    name: string;
+    description?: string;
+    visibility: Visibility;
+    ownerId: string;
+  },
 ): Promise<string> {
   // doc() sans identifiant en fabrique un nouveau
   const reference = doc(playlistsCollection);
   await setDoc(reference, {
     name: input.name,
     ...(input.description ? { description: input.description } : {}),
-    ownerId: uid,
-    memberIds: [uid],
+    ownerId: input.ownerId,
+    memberIds: [input.ownerId],
     visibility: input.visibility,
     createdAt: Date.now(),
   });
@@ -125,12 +151,13 @@ export async function renamePlaylist(playlistId: string, name: string) {
 }
 
 // Firestore ne supprime pas les sous-collections avec leur document :
-// on retire d'abord chaque film, puis la playlist, que les règles lisent encore
-export async function deletePlaylist(playlistId: string, filmIds: string[]) {
-  await Promise.all(
-    filmIds.map((filmId) => deleteDoc(doc(entriesOf(playlistId), filmId))),
-  );
-  await deleteDoc(doc(playlistsCollection, playlistId));
+// le batch garde la suppression de la playlist et de ses films atomique.
+export async function deletePlaylist(playlistId: string) {
+  const entries = await getDocs(entriesOf(playlistId));
+  const batch = writeBatch(db);
+  entries.forEach((entry) => batch.delete(entry.ref));
+  batch.delete(doc(playlistsCollection, playlistId));
+  await batch.commit();
 }
 
 // l'identifiant du document est celui du film : un film n'est jamais en double

@@ -1,10 +1,10 @@
 import { StyleSheet, Text } from "react-native";
-import { usePlaylists } from "@/hooks/use-playlists";
+import { usePlaylistsContext } from "@/hooks/use-playlists-context";
 import { theme } from "@/theme";
 
 // aucune prop : le badge lit les playlists dans le context, où qu'il soit placé
 export function PlaylistBadge() {
-  const { state } = usePlaylists();
+  const { state } = usePlaylistsContext();
   const label =
     state.status === "success"
       ? `${state.playlists.length} playlist(s)`

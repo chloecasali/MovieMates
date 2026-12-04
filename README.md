@@ -113,11 +113,11 @@ Une session de match réunit les membres d'une playlist, qui votent sur ses film
 
 Un document par playlist sérialise les lancements concurrents. Il pointe vers la dernière session créée; une nouvelle session ne remplace le pointeur que lorsque la précédente est terminée.
 
-| Champ       | Type   | Remarque                    |
-| ----------- | ------ | --------------------------- |
+| Champ        | Type   | Remarque                   |
+| ------------ | ------ | -------------------------- |
 | `playlistId` | texte  | identifiant de la playlist |
 | `sessionId`  | texte  | identifiant de la session  |
-| `updatedAt` | nombre | date de mise à jour en ms   |
+| `updatedAt`  | nombre | date de mise à jour en ms  |
 
 ### sessions/{sessionId}/votes/{uid}_{filmId}
 

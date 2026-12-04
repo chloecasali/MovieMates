@@ -1,111 +1,178 @@
 import {
-  DEMO_USER_ID,
-  MOCK_PLAYLISTS,
-  type MockPlaylist,
-} from "@/data/playlists";
+  collection,
+  deleteDoc,
+  doc,
+  DocumentData,
+  FirestoreError,
+  getDoc,
+  getDocs,
+  onSnapshot,
+  orderBy,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from "firebase/firestore";
 import type { Playlist, PlaylistEntry, Visibility } from "@/models/playlist";
+import { db } from "@/services/firebase";
 
-// TEMPORAIRE — Service mock en mémoire, à remplacer par Firestore.
-// TEMPORAIRE — Délai artificiel pour rendre visibles les états de chargement.
-const SIMULATED_DELAY_MS = 300;
+const playlistsCollection = collection(db, "playlists");
 
-// TEMPORAIRE — Simule une attente réseau avant chaque opération du service.
-const wait = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-// TEMPORAIRE — Copie les données pour éviter de partager des références entre les données factices,
-// le stockage en mémoire et les réponses du service.
-const copyPlaylist = (playlist: MockPlaylist): MockPlaylist => ({
-  ...playlist,
-  memberIds: [...playlist.memberIds],
-  entries: playlist.entries.map((entry) => ({
-    ...entry,
-    genres: [...entry.genres],
-  })),
-});
-
-// TEMPORAIRE — Copie les données de mock : les opérations peuvent modifier ce store
-// sans altérer MOCK_PLAYLISTS. Le contenu restera en mémoire seulement.
-let store: MockPlaylist[] = MOCK_PLAYLISTS.map(copyPlaylist);
-
-// Renvoie les playlists accessibles à l'utilisateur
-export async function listPlaylists(
-  userId = DEMO_USER_ID,
-): Promise<Playlist[]> {
-  await wait(SIMULATED_DELAY_MS);
-  return store
-    .filter((playlist) => playlist.memberIds.includes(userId))
-    .map(({ entries, ...playlist }) => ({
-      ...playlist,
-      memberIds: [...playlist.memberIds],
-      filmCount: entries.length,
-    }));
+function entriesOf(playlistId: string) {
+  return collection(db, "playlists", playlistId, "entries");
 }
 
-// Renvoie une playlist avec ses films
+// seul endroit qui connaît les noms de champs de Firestore
+function toPlaylist(id: string, data: DocumentData): Playlist {
+  return {
+    id,
+    name: data.name ?? "",
+    ...(data.description ? { description: data.description } : {}),
+    ownerId: data.ownerId ?? "",
+    memberIds: data.memberIds ?? [],
+    visibility: data.visibility === "shared" ? "shared" : "private",
+    ...(data.inviteCode ? { inviteCode: data.inviteCode } : {}),
+    createdAt: new Date(data.createdAt ?? 0),
+  };
+}
+
+function toEntry(filmId: string, data: DocumentData): PlaylistEntry {
+  return {
+    filmId,
+    title: data.title ?? "",
+    ...(data.year ? { year: data.year } : {}),
+    genres: data.genres ?? [],
+    ...(data.coverUrl ? { coverUrl: data.coverUrl } : {}),
+    addedBy: data.addedBy ?? "",
+    addedAt: new Date(data.addedAt ?? 0),
+  };
+}
+
+// les playlists dont l'utilisateur est membre, en temps réel.
+// pas d'orderBy ici : avec array-contains, Firestore demanderait un index composite
+export function subscribeToPlaylists(
+  uid: string,
+  onChange: (playlists: Playlist[]) => void,
+  onError: () => void,
+) {
+  const playlistsQuery = query(
+    playlistsCollection,
+    where("memberIds", "array-contains", uid),
+  );
+  return onSnapshot(
+    playlistsQuery,
+    (snapshot) =>
+      onChange(
+        snapshot.docs
+          .map((d) => toPlaylist(d.id, d.data()))
+          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()),
+      ),
+    onError,
+  );
+}
+
+// une playlist en temps réel ; null si elle n'existe pas ou plus.
+// les règles refusent la lecture d'une playlist dont on n'est pas membre :
+// pour l'écran, c'est aussi une playlist introuvable
+export function subscribeToPlaylist(
+  playlistId: string,
+  onChange: (playlist: Playlist | null) => void,
+  onError: () => void,
+) {
+  return onSnapshot(
+    doc(playlistsCollection, playlistId),
+    (snapshot) =>
+      onChange(
+        snapshot.exists() ? toPlaylist(snapshot.id, snapshot.data()) : null,
+      ),
+    (error: FirestoreError) =>
+      error.code === "permission-denied" ? onChange(null) : onError(),
+  );
+}
+
+// les films d'une playlist en temps réel, les derniers ajoutés en premier
+export function subscribeToEntries(
+  playlistId: string,
+  onChange: (entries: PlaylistEntry[]) => void,
+  onError: () => void,
+) {
+  const entriesQuery = query(entriesOf(playlistId), orderBy("addedAt", "desc"));
+  return onSnapshot(
+    entriesQuery,
+    (snapshot) => onChange(snapshot.docs.map((d) => toEntry(d.id, d.data()))),
+    onError,
+  );
+}
+
+// Renvoie une playlist et ses films pour les usages qui ne nécessitent pas
+// d'écoute temps réel.
 export async function getPlaylist(
   playlistId: string,
-): Promise<MockPlaylist | undefined> {
-  await wait(SIMULATED_DELAY_MS);
-  const playlist = store.find((item) => item.id === playlistId);
-  return playlist ? copyPlaylist(playlist) : undefined;
+): Promise<(Playlist & { entries: PlaylistEntry[] }) | undefined> {
+  const playlistSnapshot = await getDoc(doc(playlistsCollection, playlistId));
+  if (!playlistSnapshot.exists()) return undefined;
+
+  const entriesSnapshot = await getDocs(
+    query(entriesOf(playlistId), orderBy("addedAt", "desc")),
+  );
+  return {
+    ...toPlaylist(playlistSnapshot.id, playlistSnapshot.data()),
+    entries: entriesSnapshot.docs.map((entry) =>
+      toEntry(entry.id, entry.data()),
+    ),
+  };
 }
 
-// Crée une nouvelle playlist et l'ajoute au store avec les autres.
+// le créateur est le seul membre au départ ; renvoie l'identifiant créé
 export async function createPlaylist(input: {
   name: string;
   description?: string;
   visibility: Visibility;
-  ownerId?: string;
+  ownerId: string;
 }): Promise<string> {
-  await wait(SIMULATED_DELAY_MS);
-  const ownerId = input.ownerId ?? DEMO_USER_ID;
-  const id = `playlist-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  store = [
-    ...store,
-    {
-      id,
-      name: input.name,
-      ...(input.description ? { description: input.description } : {}),
-      ownerId,
-      memberIds: [ownerId],
-      visibility: input.visibility,
-      createdAt: new Date(),
-      entries: [],
-    },
-  ];
-  return id;
+  // doc() sans identifiant en fabrique un nouveau
+  const reference = doc(playlistsCollection);
+  await setDoc(reference, {
+    name: input.name,
+    ...(input.description ? { description: input.description } : {}),
+    ownerId: input.ownerId,
+    memberIds: [input.ownerId],
+    visibility: input.visibility,
+    createdAt: Date.now(),
+  });
+  return reference.id;
 }
 
-// Ajoute un film à la playlist
+export async function renamePlaylist(playlistId: string, name: string) {
+  await updateDoc(doc(playlistsCollection, playlistId), { name });
+}
+
+// Firestore ne supprime pas les sous-collections avec leur document :
+// le batch garde la suppression de la playlist et de ses films atomique.
+export async function deletePlaylist(playlistId: string) {
+  const entries = await getDocs(entriesOf(playlistId));
+  const batch = writeBatch(db);
+  entries.forEach((entry) => batch.delete(entry.ref));
+  batch.delete(doc(playlistsCollection, playlistId));
+  await batch.commit();
+}
+
+// l'identifiant du document est celui du film : un film n'est jamais en double
 export async function addFilm(
   playlistId: string,
-  input: Omit<PlaylistEntry, "addedAt"> & { addedAt?: Date }, // tous les champs sauf addedAt, si addedAt est absent alors date du jour
-): Promise<void> {
-  await wait(SIMULATED_DELAY_MS);
-  const playlist = findPlaylist(playlistId);
-  const { addedAt, ...entry } = input;
-  playlist.entries = [
-    ...playlist.entries,
-    { ...entry, genres: [...entry.genres], addedAt: addedAt ?? new Date() },
-  ];
+  entry: Omit<PlaylistEntry, "addedAt">,
+) {
+  await setDoc(doc(entriesOf(playlistId), entry.filmId), {
+    title: entry.title,
+    ...(entry.year ? { year: entry.year } : {}),
+    genres: entry.genres,
+    ...(entry.coverUrl ? { coverUrl: entry.coverUrl } : {}),
+    addedBy: entry.addedBy,
+    addedAt: Date.now(),
+  });
 }
 
-// Retire un film de la playlist
-export async function removeFilm(
-  playlistId: string,
-  filmId: string,
-): Promise<void> {
-  await wait(SIMULATED_DELAY_MS);
-  const playlist = findPlaylist(playlistId);
-  playlist.entries = playlist.entries.filter(
-    (entry) => entry.filmId !== filmId,
-  );
-}
-
-// Recherche une playlist par son identifiant
-function findPlaylist(playlistId: string): MockPlaylist {
-  const playlist = store.find((item) => item.id === playlistId);
-  if (!playlist) throw new Error(`Playlist introuvable : ${playlistId}`);
-  return playlist;
+export async function removeFilm(playlistId: string, filmId: string) {
+  await deleteDoc(doc(entriesOf(playlistId), filmId));
 }

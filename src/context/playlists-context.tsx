@@ -1,17 +1,23 @@
-import { createContext, ReactNode, useEffect, useState } from "react";
-import { Playlist, Visibility } from "@/models/playlist";
-import { createPlaylist, listPlaylists } from "@/services/playlists";
+import { createContext, ReactNode, useState } from "react";
+import { useAuth } from "@/hooks/useAuth";
+import { usePlaylists, type PlaylistsState } from "@/hooks/use-playlists";
+import type { Visibility } from "@/models/playlist";
+import {
+  createPlaylist,
+  deletePlaylist,
+  renamePlaylist,
+} from "@/services/playlists";
 
-// une seule forme possible à la fois : chargement, erreur ou liste
-export type PlaylistsState =
-  | { status: "loading" }
-  | { status: "error"; message: string }
-  | { status: "success"; playlists: Playlist[] };
+export type { PlaylistsState } from "@/hooks/use-playlists";
 
 export type PlaylistsContextValue = {
   state: PlaylistsState;
+  // uid de l'utilisateur connecté, null s'il ne l'est pas
+  userId: string | null;
   reload: () => void;
-  create: (name: string, visibility: Visibility) => Promise<void>;
+  create: (name: string, visibility: Visibility) => Promise<string>;
+  rename: (playlistId: string, name: string) => Promise<void>;
+  remove: (playlistId: string) => Promise<void>;
 };
 
 // null par défaut : la valeur n'existe que sous le Provider
@@ -19,42 +25,35 @@ export const PlaylistsContext = createContext<PlaylistsContextValue | null>(
   null,
 );
 
-// charge les playlists une fois et les partage avec tous les écrans
+// écoute les playlists de l'utilisateur et les partage avec tous les écrans
 export function PlaylistsProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<PlaylistsState>({ status: "loading" });
+  const auth = useAuth();
+  const userId = auth.status === "signedIn" ? auth.user.uid : null;
   const [attempt, setAttempt] = useState(0);
+  const state = usePlaylists(userId ?? undefined, attempt);
 
-  useEffect(() => {
-    let cancelled = false;
-    listPlaylists()
-      .then((playlists) => {
-        if (!cancelled) setState({ status: "success", playlists });
-      })
-      .catch(() => {
-        if (!cancelled)
-          setState({
-            status: "error",
-            message: "Échec du chargement des playlists",
-          });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [attempt]);
-
+  // après une erreur, onSnapshot n'écoute plus : on relance l'abonnement
   const reload = () => {
-    setState({ status: "loading" });
     setAttempt((n) => n + 1);
   };
 
-  // la liste se recharge sans repasser par le chargement, elle reste affichée
+  // pas de rechargement après une écriture : onSnapshot renvoie la liste à jour
   const create = async (name: string, visibility: Visibility) => {
-    await createPlaylist({ name, visibility });
-    setAttempt((n) => n + 1);
+    if (!userId) throw new Error("Connexion nécessaire");
+    return createPlaylist({ name, visibility, ownerId: userId });
   };
 
   return (
-    <PlaylistsContext.Provider value={{ state, reload, create }}>
+    <PlaylistsContext.Provider
+      value={{
+        state,
+        userId,
+        reload,
+        create,
+        rename: renamePlaylist,
+        remove: deletePlaylist,
+      }}
+    >
       {children}
     </PlaylistsContext.Provider>
   );

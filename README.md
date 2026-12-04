@@ -48,7 +48,62 @@ URL de base par défaut : `https://kskerim.github.io/moviemates-api/api/3`. Elle
 
 Les identifiants de film sont numériques dans l'API. La recherche textuelle attend 300 ms puis filtre le catalogue complet côté client; ce catalogue est mis en cache en mémoire. Une recherche vide revient à la découverte paginée. Les filtres de genre et de période s'appliquent localement. Les genres sont convertis dans `src/data/genres.ts`.
 
-Les profils sont stockés dans `users/{uid}` avec Firestore. Les règles versionnées dans `firestore.rules` autorisent chaque utilisateur à lire son document, à le créer à l'inscription et à modifier son nom. Les opérations sur les playlists passent encore par un service mock en mémoire (`src/services/playlists.ts`) : les changements ne sont pas conservés après le redémarrage de l'application.
+## Firebase
+
+Connexion par e-mail et trois collections Firestore, une par partie.
+
+```
+users/{uid}                                 B · profil
+playlists/{playlistId}                      C · playlists
+playlists/{playlistId}/entries/{filmId}     A · films d'une playlist
+```
+
+Les dates des playlists et de leurs films sont rangées en nombre de millisecondes (`Date.now()`). Un champ facultatif est absent du document quand il est vide.
+
+### users/{uid}
+
+| Champ         | Type            | Remarque                   |
+| ------------- | --------------- | -------------------------- |
+| `displayName` | texte           | nom affiché aux autres     |
+| `email`       | texte           |                            |
+| `createdAt`   | date du serveur | date de création du compte |
+
+### playlists/{playlistId}
+
+| Champ         | Type                  | Remarque                            |
+| ------------- | --------------------- | ----------------------------------- |
+| `name`        | texte                 |                                     |
+| `description` | texte, facultatif     |                                     |
+| `ownerId`     | texte                 | `uid` du créateur                   |
+| `memberIds`   | liste de textes       | `uid` des membres, créateur compris |
+| `visibility`  | `private` ou `shared` |                                     |
+| `inviteCode`  | texte, facultatif     | code pour rejoindre une playlist    |
+| `createdAt`   | nombre                |                                     |
+
+### playlists/{playlistId}/entries/{filmId}
+
+L'identifiant du document est celui du film. Le titre, l'année, les genres et l'affiche sont recopiés depuis l'API pour afficher la playlist sans la rappeler.
+
+| Champ      | Type               | Remarque                      |
+| ---------- | ------------------ | ----------------------------- |
+| `title`    | texte              |                               |
+| `year`     | nombre, facultatif |                               |
+| `genres`   | liste de textes    | genres de l'app               |
+| `coverUrl` | texte, facultatif  |                               |
+| `addedBy`  | texte              | `uid` de qui a ajouté le film |
+| `addedAt`  | nombre             |                               |
+
+### playlists en temps réel et useFocusEffect
+
+Les playlists sont lues avec `onSnapshot` (`src/services/playlists.ts`) : Firestore rappelle la fonction à chaque modification, sur tous les appareils connectés. Un film ajouté par un membre apparaît chez les autres sans recharger.
+
+`PlaylistsProvider` écoute les playlists du compte connecté pendant toute la session : la liste et le badge du catalogue lisent le même état.
+
+L'écran de détail `/playlists/[id]` écoute la playlist et ses films avec `useFocusEffect` (`src/hooks/use-playlist.ts`), et pas avec `useEffect`. Quand on ouvre un film depuis la playlist, l'écran de détail reste monté sous la fiche du film. Avec `useEffect`, il continuerait d'écouter Firestore pendant qu'il est caché. `useFocusEffect` commence l'écoute quand l'écran s'affiche et l'arrête quand on le quitte, puis la reprend au retour. La fonction passée est enveloppée dans `useCallback` pour ne pas relancer l'écoute à chaque rendu.
+
+### règles de sécurité
+
+Les profils sont stockés dans `users/{uid}`. Les règles versionnées dans `firestore.rules` autorisent chaque utilisateur à lire son document, à le créer à l'inscription et à modifier son nom. Une playlist et ses films ne sont lus et modifiés que par ses membres, et seul le créateur la supprime.
 
 Les règles Firestore doivent être publiées dans le projet Firebase pour prendre effet. `firebase.json` pointe vers `firestore.rules`, et `firebase deploy --only firestore:rules --project <project-id>` publie ce fichier en remplaçant le jeu de règles actuellement en ligne. Comme les règles existantes ne sont pas versionnées dans ce dépôt, fusionner tout bloc déjà utilisé avant publication.
 
@@ -62,6 +117,8 @@ npm run web
 La version web est disponible sur http://localhost:8081. Pour lancer le serveur Expo puis choisir une plateforme depuis le terminal, utiliser `npx expo start` ; `w` ouvre alors la version web. Sur téléphone, scanner le QR code avec Expo Go, sur le même réseau Wi-Fi que l'ordinateur.
 
 `npm run typecheck` vérifie les types sans lancer l'application et `npm run lint` lance le lint.
+
+`npm test` lance les tests automatisés des fonctions du modèle avec Jest (bonus), par exemple le calcul du match dans `src/models/match.test.ts`.
 
 ## Avant de push
 

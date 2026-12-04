@@ -73,15 +73,16 @@ Les dates des playlists et de leurs films sont rangées en nombre de millisecond
 
 ### playlists/{playlistId}
 
-| Champ         | Type                  | Remarque                            |
-| ------------- | --------------------- | ----------------------------------- |
-| `name`        | texte                 |                                     |
-| `description` | texte, facultatif     |                                     |
-| `ownerId`     | texte                 | `uid` du créateur                   |
-| `memberIds`   | liste de textes       | `uid` des membres, créateur compris |
-| `visibility`  | `private` ou `shared` |                                     |
-| `inviteCode`  | texte, facultatif     | code pour rejoindre une playlist    |
-| `createdAt`   | nombre                |                                     |
+| Champ         | Type                  | Remarque                                                         |
+| ------------- | --------------------- | ---------------------------------------------------------------- |
+| `name`        | texte                 |                                                                  |
+| `description` | texte, facultatif     |                                                                  |
+| `ownerId`     | texte                 | `uid` du créateur                                                |
+| `memberIds`   | liste de textes       | `uid` des membres, créateur compris                              |
+| `visibility`  | `private` ou `shared` |                                                                  |
+| `inviteCode`  | texte, facultatif     | code pour rejoindre une playlist                                 |
+| `joinCodes`   | objet, facultatif     | code donné par chaque membre qui a rejoint, rangé sous son `uid` |
+| `createdAt`   | nombre                |                                                                  |
 
 ### playlists/{playlistId}/entries/{filmId}
 
@@ -140,7 +141,13 @@ L'écran de détail `/playlists/[id]` écoute la playlist et ses films avec `use
 
 ### règles de sécurité
 
-Les profils sont stockés dans `users/{uid}`. Les règles versionnées dans `firestore.rules` autorisent chaque utilisateur à lire son document, à le créer à l'inscription et à modifier son nom. Une playlist et ses films ne sont lus et modifiés que par ses membres, et seul le créateur la supprime.
+Les règles versionnées dans `firestore.rules` :
+
+- un profil `users/{uid}` se lit par tout utilisateur connecté, pour afficher le nom des membres, et ne s'écrit que par son propriétaire ;
+- une playlist et ses films ne sont lus et modifiés que par ses membres. Seul le créateur la supprime, change sa visibilité ou son code ;
+- pour rejoindre une playlist, on ne s'ajoute que soi-même, avec un code valide écrit sous son `uid` dans `joinCodes`. Un membre quitte la playlist, le créateur retire un autre membre ;
+- une session se lit par ses membres et ceux de la playlist. Seuls les membres figés au lancement votent, et chacun ne vote que pour soi ;
+- un code d'invitation se lit par tout utilisateur connecté qui le connaît, la liste des codes jamais.
 
 Les règles Firestore doivent être publiées dans le projet Firebase pour prendre effet. `firebase.json` pointe vers `firestore.rules`, et `firebase deploy --only firestore:rules --project <project-id>` publie ce fichier en remplaçant le jeu de règles actuellement en ligne. Comme les règles existantes ne sont pas versionnées dans ce dépôt, fusionner tout bloc déjà utilisé avant publication.
 

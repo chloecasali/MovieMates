@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteField,
   doc,
   getDocs,
   onSnapshot,
@@ -124,6 +125,75 @@ export function watchSession(
   );
 }
 
+// Suit le verrou courant d'une playlist, sa session et les votes associés.
+// Tous ses membres découvrent ainsi les résultats au même moment.
+export function watchPlaylistMatch(
+  playlistId: string,
+  onChange: (session: MatchSession | null, votes: Vote[]) => void,
+  onError: () => void,
+) {
+  let currentSessionId: string | null = null;
+  let currentSession: MatchSession | null = null;
+  let currentVotes: Vote[] = [];
+  let stopSession = () => {};
+  let stopVotes = () => {};
+
+  const emit = () => onChange(currentSession, currentVotes);
+
+  const stopLock = onSnapshot(
+    sessionLock(playlistId),
+    (snapshot) => {
+      const sessionId = snapshot.exists()
+        ? snapshot.data().sessionId
+        : undefined;
+      if (typeof sessionId !== "string") {
+        currentSessionId = null;
+        stopSession();
+        stopVotes();
+        stopSession = () => {};
+        stopVotes = () => {};
+        currentSession = null;
+        currentVotes = [];
+        emit();
+        return;
+      }
+      if (sessionId === currentSessionId) return;
+
+      currentSessionId = sessionId;
+      stopSession();
+      stopVotes();
+      currentSession = null;
+      currentVotes = [];
+      stopSession = watchSession(
+        sessionId,
+        (session) => {
+          if (currentSessionId !== sessionId) return;
+          currentSession = session;
+          emit();
+        },
+        onError,
+      );
+      stopVotes = watchVotes(
+        sessionId,
+        (votes) => {
+          if (currentSessionId !== sessionId) return;
+          currentVotes = votes;
+          emit();
+        },
+        onError,
+      );
+    },
+    onError,
+  );
+
+  return () => {
+    currentSessionId = null;
+    stopLock();
+    stopSession();
+    stopVotes();
+  };
+}
+
 export function watchVotes(
   sessionId: string,
   onChange: (votes: Vote[]) => void,
@@ -179,7 +249,10 @@ export async function vote(
 }
 
 export async function closeSession(sessionId: string) {
-  await updateDoc(doc(sessionsCollection, sessionId), { status: "closed" });
+  await updateDoc(doc(sessionsCollection, sessionId), {
+    status: "closed",
+    matchedFilmId: deleteField(),
+  });
 }
 
 export async function restartSession(
@@ -187,6 +260,6 @@ export async function restartSession(
   uid: string,
   genre?: Genre,
 ): Promise<string> {
-  if (session.status === "open") await closeSession(session.id);
+  if (session.status !== "closed") await closeSession(session.id);
   return startSession(session.playlistId, uid, genre);
 }

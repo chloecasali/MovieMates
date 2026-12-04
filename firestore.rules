@@ -183,7 +183,9 @@ service cloud.firestore {
       allow create: if signedIn() && isValidSession();
       allow update: if signedIn()
         && request.auth.uid in resource.data.memberIds
-        && resource.data.status == 'open'
+        && (resource.data.status == 'open'
+          || (resource.data.status == 'matched'
+            && request.resource.data.status == 'closed'))
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['status', 'matchedFilmId'])
         && ((request.resource.data.status == 'closed'

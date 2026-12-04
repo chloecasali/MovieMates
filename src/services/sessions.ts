@@ -1,19 +1,18 @@
 import {
   collection,
   doc,
-  DocumentData,
-  FirestoreError,
-  getDoc,
   getDocs,
   onSnapshot,
-  query,
+  runTransaction,
   setDoc,
   updateDoc,
-  where,
+  type FirestoreError,
+  type Transaction,
 } from "firebase/firestore";
 import type { Genre } from "@/models/film";
 import { computeMatch, type MatchSession, type Vote } from "@/models/match";
 import { db } from "@/services/firebase";
+import { toSession, toVote } from "@/services/converters";
 import { getPlaylist } from "@/services/playlists";
 
 const sessionsCollection = collection(db, "sessions");
@@ -22,31 +21,34 @@ function votesOf(sessionId: string) {
   return collection(db, "sessions", sessionId, "votes");
 }
 
-// seul endroit qui connaît les noms de champs des sessions et des votes
-function toSession(id: string, data: DocumentData): MatchSession {
-  return {
-    id,
-    playlistId: data.playlistId ?? "",
-    memberIds: data.memberIds ?? [],
-    candidateIds: data.candidateIds ?? [],
-    status:
-      data.status === "matched" || data.status === "closed"
-        ? data.status
-        : "open",
-    ...(data.matchedFilmId ? { matchedFilmId: data.matchedFilmId } : {}),
-    createdAt: new Date(data.createdAt ?? 0),
-  };
+function sessionLock(playlistId: string) {
+  return doc(db, "sessionLocks", playlistId);
 }
 
-function toVote(data: DocumentData): Vote {
-  return {
-    uid: data.uid ?? "",
-    filmId: data.filmId ?? "",
-    liked: data.liked === true,
-  };
+// Le document de verrou est commun à tous les lancements de cette playlist.
+// Chaque lancement le lit dans sa transaction avant de créer une session.
+async function openSessionId(
+  transaction: Transaction,
+  playlistId: string,
+): Promise<string | undefined> {
+  const lockSnapshot = await transaction.get(sessionLock(playlistId));
+  if (!lockSnapshot.exists()) return undefined;
+
+  const sessionId = lockSnapshot.data().sessionId;
+  if (typeof sessionId !== "string") return undefined;
+
+  const sessionSnapshot = await transaction.get(
+    doc(sessionsCollection, sessionId),
+  );
+  if (!sessionSnapshot.exists()) return undefined;
+
+  const session = toSession(sessionSnapshot.id, sessionSnapshot.data());
+  return session.playlistId === playlistId && session.status === "open"
+    ? session.id
+    : undefined;
 }
 
-// mélange de Fisher-Yates : chaque ordre a la même chance de sortir
+// Mélange de Fisher-Yates : chaque ordre a la même chance de sortir.
 function shuffle<T>(items: T[]): T[] {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i--) {
@@ -56,57 +58,57 @@ function shuffle<T>(items: T[]): T[] {
   return result;
 }
 
-// les règles ne laissent lire que les sessions dont on est membre : la requête
-// filtre donc sur memberIds, et le tri par playlist et statut se fait ici
-async function findOpenSession(
-  playlistId: string,
-  uid: string,
-): Promise<MatchSession | undefined> {
-  const snapshot = await getDocs(
-    query(sessionsCollection, where("memberIds", "array-contains", uid)),
-  );
-  return snapshot.docs
-    .map((d) => toSession(d.id, d.data()))
-    .find(
-      (session) =>
-        session.playlistId === playlistId && session.status === "open",
-    );
-}
-
-// une seule session ouverte par playlist : on rejoint celle qui existe,
-// sinon on en crée une avec les films de la playlist, mélangés.
-// le genre ne sert qu'à la création. renvoie l'identifiant de la session
+// Renvoie la session ouverte existante, ou en crée une seule par playlist.
+// Le verrou est un document déterministe lu et écrit dans la même transaction.
 export async function startSession(
   playlistId: string,
   uid: string,
   genre?: Genre,
 ): Promise<string> {
-  const openSession = await findOpenSession(playlistId, uid);
-  if (openSession) return openSession.id;
+  const currentSessionId = await runTransaction(db, (transaction) =>
+    openSessionId(transaction, playlistId),
+  );
+  if (currentSessionId) return currentSessionId;
 
   const playlist = await getPlaylist(playlistId);
   if (!playlist) throw new Error("Cette playlist n'existe plus.");
+  if (!playlist.memberIds.includes(uid)) {
+    throw new Error("Vous ne faites pas partie de cette playlist.");
+  }
 
   const films = genre
     ? playlist.entries.filter((entry) => entry.genres.includes(genre))
     : playlist.entries;
   if (films.length === 0) throw new Error("Aucun film à voter.");
 
-  const reference = doc(sessionsCollection);
-  await setDoc(reference, {
-    playlistId,
-    // les membres sont figés : quelqu'un qui rejoint la playlist ensuite
-    // ne bloque pas le match
-    memberIds: playlist.memberIds,
-    candidateIds: shuffle(films.map((entry) => entry.filmId)),
-    status: "open",
-    createdAt: Date.now(),
+  const sessionReference = doc(sessionsCollection);
+  const candidateIds = shuffle(films.map((entry) => entry.filmId));
+
+  return runTransaction(db, async (transaction) => {
+    // Deux lancements concurrents lisent le même verrou : le second réessaie
+    // après le premier et rejoint alors la session créée.
+    const existingSessionId = await openSessionId(transaction, playlistId);
+    if (existingSessionId) return existingSessionId;
+
+    const createdAt = Date.now();
+    transaction.set(sessionReference, {
+      playlistId,
+      // Les membres sont figés au lancement.
+      memberIds: playlist.memberIds,
+      candidateIds,
+      status: "open",
+      createdAt,
+    });
+    transaction.set(sessionLock(playlistId), {
+      playlistId,
+      sessionId: sessionReference.id,
+      updatedAt: createdAt,
+    });
+    return sessionReference.id;
   });
-  return reference.id;
 }
 
-// la session en temps réel ; null si elle n'existe pas ou si on n'en est pas membre
-export function subscribeToSession(
+export function watchSession(
   sessionId: string,
   onChange: (session: MatchSession | null) => void,
   onError: () => void,
@@ -122,21 +124,22 @@ export function subscribeToSession(
   );
 }
 
-// les votes de tous les membres, en temps réel
-export function subscribeToVotes(
+export function watchVotes(
   sessionId: string,
   onChange: (votes: Vote[]) => void,
   onError: () => void,
 ) {
   return onSnapshot(
     votesOf(sessionId),
-    (snapshot) => onChange(snapshot.docs.map((d) => toVote(d.data()))),
+    (snapshot) => onChange(snapshot.docs.map((vote) => toVote(vote.data()))),
     onError,
   );
 }
 
-// l'identifiant {uid}_{filmId} donne un seul vote par membre et par film.
-// après un « J'aime », on cherche un film aimé par tous les membres
+// Alias conservés pour les écrans qui utilisaient déjà ces noms.
+export const subscribeToSession = watchSession;
+export const subscribeToVotes = watchVotes;
+
 export async function vote(
   sessionId: string,
   uid: string,
@@ -151,35 +154,34 @@ export async function vote(
   });
   if (!liked) return;
 
-  const sessionSnapshot = await getDoc(doc(sessionsCollection, sessionId));
-  if (!sessionSnapshot.exists()) return;
-  const session = toSession(sessionSnapshot.id, sessionSnapshot.data());
-
+  // La lecture des votes suit l'écriture attendue ci-dessus. La transaction
+  // ci-dessous protège ensuite l'état de la session au moment du match.
   const votesSnapshot = await getDocs(votesOf(sessionId));
-  const winner = computeMatch(
-    votesSnapshot.docs.map((d) => toVote(d.data())),
-    session.memberIds,
-  );
-  if (!winner) return;
+  const votes = votesSnapshot.docs.map((document) => toVote(document.data()));
+  const sessionReference = doc(sessionsCollection, sessionId);
+  await runTransaction(db, async (transaction) => {
+    const sessionSnapshot = await transaction.get(sessionReference);
+    if (!sessionSnapshot.exists()) return;
 
-  try {
-    await updateDoc(doc(sessionsCollection, sessionId), {
+    const session = toSession(sessionSnapshot.id, sessionSnapshot.data());
+    if (session.status !== "open") return;
+
+    const winner = computeMatch(votes, session.memberIds);
+    if (!winner) return;
+
+    // Toutes les lectures précèdent cette écriture. Si la session est fermée
+    // entre-temps, Firestore relance la transaction et ce statut est revérifié.
+    transaction.update(sessionReference, {
       status: "matched",
       matchedFilmId: winner,
     });
-  } catch (error) {
-    // les règles refusent un match dans une session qui n'est plus ouverte :
-    // un autre membre vient de l'écrire, le match n'est écrit qu'une fois
-    if ((error as FirestoreError).code !== "permission-denied") throw error;
-  }
+  });
 }
 
-// seule une session ouverte se ferme ; une session matched est déjà terminée
 export async function closeSession(sessionId: string) {
   await updateDoc(doc(sessionsCollection, sessionId), { status: "closed" });
 }
 
-// « Nouvelle session » : ferme l'ancienne si besoin, puis en lance une autre
 export async function restartSession(
   session: MatchSession,
   uid: string,

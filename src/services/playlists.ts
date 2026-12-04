@@ -1,4 +1,5 @@
 import {
+  arrayRemove,
   collection,
   deleteDoc,
   doc,
@@ -156,6 +157,18 @@ export async function deletePlaylist(playlistId: string) {
   entries.forEach((entry) => batch.delete(entry.ref));
   batch.delete(doc(playlistsCollection, playlistId));
   await batch.commit();
+}
+
+export async function leavePlaylist(playlistId: string, uid: string) {
+  await updateDoc(doc(playlistsCollection, playlistId), {
+    memberIds: arrayRemove(uid),
+  });
+}
+
+export async function removeMember(playlistId: string, uid: string) {
+  await updateDoc(doc(playlistsCollection, playlistId), {
+    memberIds: arrayRemove(uid),
+  });
 }
 
 // l'identifiant du document est celui du film : un film n'est jamais en double

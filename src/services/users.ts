@@ -22,6 +22,11 @@ function userDoc(uid: string) {
   return doc(db, "users", uid);
 }
 
+export async function getUserProfile(uid: string): Promise<UserProfile | null> {
+  const snapshot = await getDoc(userDoc(uid));
+  return snapshot.exists() ? (snapshot.data() as UserProfile) : null;
+}
+
 export async function ensureUserProfile(uid: string): Promise<void> {
   const user = auth.currentUser;
   if (!user || user.uid !== uid) throw new Error("Non connecté");

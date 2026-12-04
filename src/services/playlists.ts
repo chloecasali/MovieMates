@@ -125,14 +125,12 @@ export async function getPlaylist(
 }
 
 // le créateur est le seul membre au départ ; renvoie l'identifiant créé
-export async function createPlaylist(
-  input: {
-    name: string;
-    description?: string;
-    visibility: Visibility;
-    ownerId: string;
-  },
-): Promise<string> {
+export async function createPlaylist(input: {
+  name: string;
+  description?: string;
+  visibility: Visibility;
+  ownerId: string;
+}): Promise<string> {
   // doc() sans identifiant en fabrique un nouveau
   const reference = doc(playlistsCollection);
   await setDoc(reference, {

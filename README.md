@@ -118,6 +118,8 @@ La version web est disponible sur http://localhost:8081. Pour lancer le serveur 
 
 `npm run typecheck` vérifie les types sans lancer l'application et `npm run lint` lance le lint.
 
+`npm test` lance les tests automatisés des fonctions du modèle avec Jest (bonus), par exemple le calcul du match dans `src/models/match.test.ts`.
+
 ## Avant de push
 
 ```

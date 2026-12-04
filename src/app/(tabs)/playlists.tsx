@@ -5,6 +5,7 @@ import { Pressable, SectionList, StyleSheet, View } from "react-native";
 import { EmptyState } from "@/components/empty-state";
 import { PlaylistRow } from "@/components/PlaylistRow";
 import { AppText } from "@/components/ui/app-text";
+import { Button } from "@/components/ui/button";
 import { Screen } from "@/components/ui/screen";
 import { StatusMessage } from "@/components/ui/status-message";
 import { usePlaylistsContext } from "@/hooks/use-playlists-context";
@@ -117,6 +118,11 @@ export default function Playlists() {
                   {playlistCountLabel(visibleCount)}
                 </AppText>
               </View>
+              <Button
+                label="Rejoindre une playlist"
+                variant="secondary"
+                onPress={() => router.push("/join")}
+              />
               <View style={styles.filters}>
                 {FILTERS.map((item) => {
                   const selected = filter === item.id;

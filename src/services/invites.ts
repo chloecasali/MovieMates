@@ -1,9 +1,35 @@
-import { collection, doc, getDoc, writeBatch } from "firebase/firestore";
+import {
+  arrayUnion,
+  collection,
+  doc,
+  getDoc,
+  updateDoc,
+  writeBatch,
+} from "firebase/firestore";
 import { generateCode } from "@/models/invite";
 import { db } from "@/services/firebase";
 
 const invitesCollection = collection(db, "invites");
 const MAX_CODE_ATTEMPTS = 10;
+
+// Rejoint une playlist avec un code dicté ou reçu dans un lien.
+export async function joinWithCode(
+  raw: string,
+  uid: string,
+): Promise<string | undefined> {
+  const code = raw.trim().toUpperCase();
+  if (!code) return undefined;
+
+  const inviteSnapshot = await getDoc(doc(invitesCollection, code));
+  if (!inviteSnapshot.exists()) return undefined;
+
+  const { playlistId } = inviteSnapshot.data() as { playlistId: string };
+  await updateDoc(doc(db, "playlists", playlistId), {
+    memberIds: arrayUnion(uid),
+    joinCode: code,
+  });
+  return playlistId;
+}
 
 // Vérifie qu'un code n'est pas déjà utilisé avant de préparer le batch.
 async function generateAvailableCode(): Promise<string> {

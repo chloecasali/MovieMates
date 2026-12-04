@@ -50,12 +50,15 @@ Les identifiants de film sont numériques dans l'API. La recherche textuelle att
 
 ## Firebase
 
-Connexion par e-mail et trois collections Firestore, une par partie.
+Connexion par e-mail et collections Firestore, avec la partie qui les gère.
 
 ```
 users/{uid}                                 B · profil
 playlists/{playlistId}                      C · playlists
 playlists/{playlistId}/entries/{filmId}     A · films d'une playlist
+sessions/{sessionId}                        C · sessions de match
+sessions/{sessionId}/votes/{uid}_{filmId}   C · votes d'une session
+sessionLocks/{playlistId}                    C · verrou des sessions
 ```
 
 Les dates des playlists et de leurs films sont rangées en nombre de millisecondes (`Date.now()`). Un champ facultatif est absent du document quand il est vide.
@@ -92,6 +95,40 @@ L'identifiant du document est celui du film. Le titre, l'année, les genres et l
 | `coverUrl` | texte, facultatif  |                               |
 | `addedBy`  | texte              | `uid` de qui a ajouté le film |
 | `addedAt`  | nombre             |                               |
+
+### sessions/{sessionId}
+
+Une session de match réunit les membres d'une playlist, qui votent sur ses films (`src/services/sessions.ts`). Les membres sont figés au lancement. Le verrou `sessionLocks/{playlistId}` pointe vers la session courante ; sa lecture et sa mise à jour dans la transaction de lancement garantissent qu'une playlist ne reçoit qu'une session ouverte. Lancer le match rejoint celle qui existe.
+
+| Champ           | Type                          | Remarque                            |
+| --------------- | ----------------------------- | ----------------------------------- |
+| `playlistId`    | texte                         |                                     |
+| `memberIds`     | liste de textes               | membres de la playlist au lancement |
+| `candidateIds`  | liste de textes               | films à voter, mélangés             |
+| `status`        | `open`, `matched` ou `closed` |                                     |
+| `matchedFilmId` | texte, facultatif             | film aimé par tous les membres      |
+| `createdAt`     | nombre                        |                                     |
+
+### sessionLocks/{playlistId}
+
+Un document par playlist sérialise les lancements concurrents. Il pointe vers la dernière session créée; une nouvelle session ne remplace le pointeur que lorsque la précédente est terminée.
+
+| Champ        | Type   | Remarque                   |
+| ------------ | ------ | -------------------------- |
+| `playlistId` | texte  | identifiant de la playlist |
+| `sessionId`  | texte  | identifiant de la session  |
+| `updatedAt`  | nombre | date de mise à jour en ms  |
+
+### sessions/{sessionId}/votes/{uid}_{filmId}
+
+L'identifiant du document assemble le membre et le film : un membre vote une seule fois par film.
+
+| Champ       | Type    | Remarque                                        |
+| ----------- | ------- | ----------------------------------------------- |
+| `uid`       | texte   |                                                 |
+| `filmId`    | texte   |                                                 |
+| `liked`     | booléen | `true` pour « J'aime », `false` pour « Passer » |
+| `createdAt` | nombre  |                                                 |
 
 ### playlists en temps réel et useFocusEffect
 

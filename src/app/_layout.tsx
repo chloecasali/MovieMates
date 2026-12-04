@@ -37,6 +37,8 @@ function RootStack() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="films/[id]" />
           <Stack.Screen name="playlists/[id]" />
+          <Stack.Screen name="join/index" />
+          <Stack.Screen name="join/[code]" />
           <Stack.Screen name="+not-found" />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>

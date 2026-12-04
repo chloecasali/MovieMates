@@ -21,7 +21,10 @@ npx expo-doctor             # diagnose dependency and config issues
 npx expo install --fix      # fix incompatible package versions
 ```
 
-Run lint and typecheck before declaring any task done.
+For every code change, finish by running `make ci`. It runs typecheck, lint, and
+Prettier checks. Fix any reported formatting issues before handing the work back,
+so the branch is ready to commit and push. For Firestore rules, run only the
+validation requested by the ticket; do not add test tooling unless it asks for it.
 
 ## Navigation & Routing
 
@@ -36,6 +39,9 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## Rules
 
+- For reviews and code changes, stay strictly within the scope of the user's
+  ticket. Do not add related tooling, dependencies, tests, documentation, or
+  cleanup unless the ticket asks for them.
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md

@@ -50,12 +50,14 @@ Les identifiants de film sont numériques dans l'API. La recherche textuelle att
 
 ## Firebase
 
-Connexion par e-mail et trois collections Firestore, une par partie.
+Connexion par e-mail et collections Firestore, avec la partie qui les gère.
 
 ```
 users/{uid}                                 B · profil
 playlists/{playlistId}                      C · playlists
 playlists/{playlistId}/entries/{filmId}     A · films d'une playlist
+sessions/{sessionId}                        C · sessions de match
+sessions/{sessionId}/votes/{uid}_{filmId}   C · votes d'une session
 ```
 
 Les dates des playlists et de leurs films sont rangées en nombre de millisecondes (`Date.now()`). Un champ facultatif est absent du document quand il est vide.
@@ -92,6 +94,30 @@ L'identifiant du document est celui du film. Le titre, l'année, les genres et l
 | `coverUrl` | texte, facultatif  |                               |
 | `addedBy`  | texte              | `uid` de qui a ajouté le film |
 | `addedAt`  | nombre             |                               |
+
+### sessions/{sessionId}
+
+Une session de match réunit les membres d'une playlist, qui votent sur ses films (`src/services/sessions.ts`). Une playlist n'a qu'une session ouverte à la fois : lancer le match rejoint celle qui existe.
+
+| Champ           | Type                          | Remarque                            |
+| --------------- | ----------------------------- | ----------------------------------- |
+| `playlistId`    | texte                         |                                     |
+| `memberIds`     | liste de textes               | membres de la playlist au lancement |
+| `candidateIds`  | liste de textes               | films à voter, mélangés             |
+| `status`        | `open`, `matched` ou `closed` |                                     |
+| `matchedFilmId` | texte, facultatif             | film aimé par tous les membres      |
+| `createdAt`     | nombre                        |                                     |
+
+### sessions/{sessionId}/votes/{uid}_{filmId}
+
+L'identifiant du document assemble le membre et le film : un membre vote une seule fois par film.
+
+| Champ       | Type    | Remarque                                        |
+| ----------- | ------- | ----------------------------------------------- |
+| `uid`       | texte   |                                                 |
+| `filmId`    | texte   |                                                 |
+| `liked`     | booléen | `true` pour « J'aime », `false` pour « Passer » |
+| `createdAt` | nombre  |                                                 |
 
 ### playlists en temps réel et useFocusEffect
 

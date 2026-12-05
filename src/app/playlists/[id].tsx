@@ -1,5 +1,11 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { SetStateAction, useEffect, useState } from "react";
+import {
+  SetStateAction,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -44,9 +50,11 @@ const keyExtractor = (entry: PlaylistEntry) => entry.filmId;
 
 const filmCount = (n: number) => `${n} film${n > 1 ? "s" : ""}`;
 
-const renderItem = ({ item }: { item: PlaylistEntry }) => (
-  <EntryRow entry={item} />
-);
+const EMPTY_MEMBER_IDS: string[] = [];
+
+function memberDisplayName(member: PlaylistMember): string {
+  return member.displayName?.trim() || member.email?.split("@")[0] || "Membre";
+}
 
 function PlaylistHeader({
   playlist,
@@ -158,8 +166,38 @@ export default function PlaylistScreen() {
   }, [addedTo, showToast]);
   const auth = useAuth();
   const userId = auth.status === "signedIn" ? auth.user.uid : null;
-  const members = useMembers(
-    state.status === "success" ? state.playlist.memberIds : [],
+  const playlistMemberIds =
+    state.status === "success" ? state.playlist.memberIds : EMPTY_MEMBER_IDS;
+  const memberIdsForNames = useMemo(() => {
+    if (state.status !== "success") return EMPTY_MEMBER_IDS;
+    return Array.from(
+      new Set([
+        ...state.playlist.memberIds,
+        ...state.entries.map((entry) => entry.addedBy).filter(Boolean),
+      ]),
+    );
+  }, [state]);
+  const loadedMembers = useMembers(memberIdsForNames);
+  const members = useMemo(
+    () =>
+      loadedMembers.filter((member) => playlistMemberIds.includes(member.uid)),
+    [loadedMembers, playlistMemberIds],
+  );
+  const memberNames = useMemo(
+    () =>
+      new Map(
+        loadedMembers.map((member) => [member.uid, memberDisplayName(member)]),
+      ),
+    [loadedMembers],
+  );
+  const renderItem = useCallback(
+    ({ item }: { item: PlaylistEntry }) => (
+      <EntryRow
+        entry={item}
+        addedByName={memberNames.get(item.addedBy) ?? "Membre"}
+      />
+    ),
+    [memberNames],
   );
   const [pendingAction, setPendingAction] = useState<PlaylistAction | null>(
     null,

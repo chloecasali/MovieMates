@@ -8,6 +8,7 @@ import { theme } from "@/theme";
 
 type EntryRowProps = {
   entry: PlaylistEntry;
+  addedByName: string;
 };
 
 function entrySubtitle(entry: PlaylistEntry): string {
@@ -16,7 +17,7 @@ function entrySubtitle(entry: PlaylistEntry): string {
     .join(" · ");
 }
 
-export function EntryRow({ entry }: EntryRowProps) {
+export function EntryRow({ entry, addedByName }: EntryRowProps) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -31,6 +32,7 @@ export function EntryRow({ entry }: EntryRowProps) {
     >
       <AppText style={styles.filmTitle}>{entry.title}</AppText>
       <AppText variant="caption">{entrySubtitle(entry)}</AppText>
+      <AppText variant="caption">Ajouté par {addedByName}</AppText>
     </Pressable>
   );
 }

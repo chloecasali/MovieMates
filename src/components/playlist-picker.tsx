@@ -98,7 +98,11 @@ export function PlaylistPicker({
                 return (
                   <Pressable
                     accessibilityRole="checkbox"
-                    accessibilityLabel={item.name}
+                    accessibilityLabel={
+                      checked
+                        ? `${item.name}, déjà dans cette playlist`
+                        : `Ajouter à ${item.name}`
+                    }
                     accessibilityState={{ checked, busy }}
                     disabled={busyId !== null}
                     onPress={() => onToggle(item)}
@@ -107,9 +111,16 @@ export function PlaylistPicker({
                       pressed && styles.pressed,
                     ]}
                   >
-                    <AppText style={styles.rowName} numberOfLines={1}>
-                      {item.name}
-                    </AppText>
+                    <View style={styles.rowText}>
+                      <AppText style={styles.rowName} numberOfLines={1}>
+                        {item.name}
+                      </AppText>
+                      {checked ? (
+                        <AppText variant="caption" style={styles.rowStatus}>
+                          Déjà dans cette playlist
+                        </AppText>
+                      ) : null}
+                    </View>
                     {busy ? (
                       <ActivityIndicator color={theme.colors.primary} />
                     ) : (
@@ -195,5 +206,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
   },
   pressed: { opacity: 0.8 },
+  rowText: { flex: 1, minWidth: 0, gap: theme.spacing[2] },
   rowName: { flex: 1, minWidth: 0 },
+  rowStatus: { color: theme.colors.textSecondary },
 });

@@ -42,10 +42,17 @@ export default function Index() {
   const [picking, setPicking] = useState<Film | null>(null);
   const toast = useToast();
   // après un ajout, le sélecteur se ferme pour laisser voir la confirmation
-  const picker = useFilmPlaylists(picking, (name) => {
-    setPicking(null);
-    toast.show(`Ajouté à ${name}`);
-  });
+  const picker = useFilmPlaylists(
+    picking,
+    (name) => {
+      setPicking(null);
+      toast.show(`Ajouté à ${name}`);
+    },
+    (name) => {
+      setPicking(null);
+      toast.show(`Déjà dans ${name}`);
+    },
+  );
   // hooks en haut, avant tout retour anticipé
   const { state, reload, loadMore } = useFilms();
   const films = state.status === "success" ? state.films : NO_FILMS;

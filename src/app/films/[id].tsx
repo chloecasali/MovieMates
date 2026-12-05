@@ -34,10 +34,17 @@ export default function FilmDetail() {
   const toast = useToast();
   const film = state.status === "success" ? state.film : null;
   // après un ajout, le sélecteur se ferme pour laisser voir la confirmation
-  const picker = useFilmPlaylists(picking ? film : null, (name) => {
-    setPicking(false);
-    toast.show(`Ajouté à ${name}`);
-  });
+  const picker = useFilmPlaylists(
+    picking ? film : null,
+    (name) => {
+      setPicking(false);
+      toast.show(`Ajouté à ${name}`);
+    },
+    (name) => {
+      setPicking(false);
+      toast.show(`Déjà dans ${name}`);
+    },
+  );
 
   const backToCatalog = () => {
     if (router.canGoBack()) {

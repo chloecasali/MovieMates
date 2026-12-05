@@ -4,7 +4,7 @@ import { usePlaylistsContext } from "@/hooks/use-playlists-context";
 import type { Film } from "@/models/film";
 import type { Playlist } from "@/models/playlist";
 import {
-  addFilm,
+  addFilmOnce,
   playlistsContainingFilm,
   removeFilm,
 } from "@/services/playlists";
@@ -20,6 +20,7 @@ type CheckResult = {
 export function useFilmPlaylists(
   film: Film | null,
   onAdded?: (playlistName: string) => void,
+  onAlready?: (playlistName: string) => void,
 ) {
   const { state, userId } = usePlaylistsContext();
   const playlists = state.status === "success" ? state.playlists : [];
@@ -71,7 +72,7 @@ export function useFilmPlaylists(
         await removeFilm(playlist.id, film.id);
       } else {
         // instantané du film : la playlist s'affiche sans rappeler l'API
-        await addFilm(playlist.id, {
+        const result = await addFilmOnce(playlist.id, {
           filmId: film.id,
           title: film.title,
           ...(film.year ? { year: film.year } : {}),
@@ -79,6 +80,15 @@ export function useFilmPlaylists(
           ...(film.coverUrl ? { coverUrl: film.coverUrl } : {}),
           addedBy: userId,
         });
+        setResult((current) => ({
+          ...current,
+          containing: Array.from(
+            new Set([...(current.containing ?? []), playlist.id]),
+          ),
+        }));
+        if (result === "added") onAdded?.(playlist.name);
+        else onAlready?.(playlist.name);
+        return;
       }
       setResult((current) => {
         const ids = current.containing ?? [];
@@ -89,7 +99,6 @@ export function useFilmPlaylists(
             : [...ids, playlist.id],
         };
       });
-      if (!alreadyIn) onAdded?.(playlist.name);
     } catch {
       setActionError("Impossible de modifier la playlist. Réessayez.");
     } finally {

@@ -1,13 +1,13 @@
-import { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
-
+import { EmptyState } from "@/components/empty-state";
+import { MatchProgress } from "@/components/match-progress";
 import { MatchResult } from "@/components/match-result";
 import { NoMatch } from "@/components/no-match";
-import { EmptyState } from "@/components/empty-state";
+import { SwipeDeck } from "@/components/swipe-deck";
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
 import { Screen } from "@/components/ui/screen";
 import { StatusMessage } from "@/components/ui/status-message";
+import { useMatchCards } from "@/hooks/use-match-cards";
 import { usePlaylistsContext } from "@/hooks/use-playlists-context";
 import {
   isFinished,
@@ -22,6 +22,9 @@ import {
   watchPlaylistMatch,
 } from "@/services/sessions";
 import { theme } from "@/theme";
+import { router } from "expo-router";
+import { useEffect, useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
 
 type WatchedSession = {
   loaded: boolean;
@@ -36,6 +39,54 @@ const emptyWatchedSession = (): WatchedSession => ({
   votes: [],
   error: false,
 });
+
+// Écran de swipe (maquette Swipe) : progression en haut, pile de cartes,
+// et les votes envoyés à la session
+function SwipeSession({
+  session,
+  votes,
+  playlistName,
+  userId,
+}: {
+  session: MatchSession;
+  votes: Vote[];
+  playlistName: string;
+  userId: string;
+}) {
+  const { loading, cards, done, total, voteError, swipe } = useMatchCards(
+    session,
+    votes,
+    userId,
+  );
+
+  if (loading) {
+    return <StatusMessage kind="loading" message="Chargement des films…" />;
+  }
+
+  return (
+    <View style={styles.swipe}>
+      <MatchProgress
+        playlistName={playlistName}
+        done={done}
+        total={total}
+        // la session reste ouverte : on la retrouve en revenant sur l'onglet
+        onQuit={() => router.navigate("/(tabs)/playlists")}
+      />
+      {voteError ? (
+        <AppText style={styles.error} accessibilityRole="alert">
+          {voteError}
+        </AppText>
+      ) : null}
+      <SwipeDeck
+        cards={cards}
+        onSwipe={swipe}
+        onOpenDetails={(card) =>
+          router.push({ pathname: "/films/[id]", params: { id: card.filmId } })
+        }
+      />
+    </View>
+  );
+}
 
 function MatchSessionsView({
   playlists,
@@ -183,22 +234,14 @@ function MatchSessionsView({
     );
   }
 
-  if (session?.status === "open") {
+  if (session?.status === "open" && active) {
     return (
-      <View style={styles.progress}>
-        <AppText style={styles.title} accessibilityRole="header">
-          Match en cours
-        </AppText>
-        <AppText style={styles.playlistName}>{active?.playlist.name}</AppText>
-        <AppText style={styles.message}>
-          Les votes sont en cours. Le résultat s&apos;affichera ici dès que tout
-          le monde aura trouvé le même film.
-        </AppText>
-        <AppText variant="caption">
-          {session.candidateIds.length} film
-          {session.candidateIds.length === 1 ? "" : "s"} à départager
-        </AppText>
-      </View>
+      <SwipeSession
+        session={session}
+        votes={votes}
+        playlistName={active.playlist.name}
+        userId={userId}
+      />
     );
   }
 
@@ -325,4 +368,5 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weight.semibold,
   },
   error: { color: theme.colors.primary },
+  swipe: { flex: 1 },
 });

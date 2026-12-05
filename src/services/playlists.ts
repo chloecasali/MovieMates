@@ -13,6 +13,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   setDoc,
   updateDoc,
   where,
@@ -172,18 +173,30 @@ export async function removeMember(playlistId: string, uid: string) {
   });
 }
 
-// l'identifiant du document est celui du film : un film n'est jamais en double
-export async function addFilm(
+export type AddFilmResult = "added" | "already";
+
+// le document déterministe et la transaction empêchent deux membres d'ajouter
+// le même film simultanément.
+export async function addFilmOnce(
   playlistId: string,
   entry: Omit<PlaylistEntry, "addedAt">,
-) {
-  await setDoc(doc(entriesOf(playlistId), entry.filmId), {
+): Promise<AddFilmResult> {
+  const reference = doc(entriesOf(playlistId), entry.filmId);
+  const snapshot = {
     title: entry.title,
     ...(entry.year ? { year: entry.year } : {}),
     genres: entry.genres,
     ...(entry.coverUrl ? { coverUrl: entry.coverUrl } : {}),
     addedBy: entry.addedBy,
     addedAt: Date.now(),
+  };
+
+  return runTransaction(db, async (transaction) => {
+    const existing = await transaction.get(reference);
+    if (existing.exists()) return "already";
+
+    transaction.set(reference, snapshot);
+    return "added";
   });
 }
 

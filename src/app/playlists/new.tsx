@@ -16,7 +16,7 @@ import {
   PLAYLIST_NAME_MAX,
   type Visibility,
 } from "@/models/playlist";
-import { addFilm } from "@/services/playlists";
+import { addFilmOnce } from "@/services/playlists";
 import { theme } from "@/theme";
 
 const VISIBILITIES: { id: Visibility; label: string; hint: string }[] = [
@@ -99,7 +99,7 @@ export default function NewPlaylistScreen() {
     }
 
     if (filmToAdd && userId) {
-      await addFilm(id, {
+      await addFilmOnce(id, {
         filmId: filmToAdd.id,
         title: filmToAdd.title,
         ...(filmToAdd.year ? { year: filmToAdd.year } : {}),

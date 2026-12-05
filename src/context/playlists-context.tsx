@@ -1,12 +1,13 @@
-import { createContext, ReactNode, useState } from "react";
-import { useAuth } from "@/hooks/useAuth";
 import { usePlaylists, type PlaylistsState } from "@/hooks/use-playlists";
-import type { Visibility } from "@/models/playlist";
+import { useAuth } from "@/hooks/useAuth";
+import type { PlaylistFormValues } from "@/models/playlist";
+import { sharePlaylist } from "@/services/invites";
 import {
   createPlaylist,
   deletePlaylist,
   renamePlaylist,
 } from "@/services/playlists";
+import { createContext, ReactNode, useState } from "react";
 
 export type { PlaylistsState } from "@/hooks/use-playlists";
 
@@ -15,7 +16,9 @@ export type PlaylistsContextValue = {
   // uid de l'utilisateur connecté, null s'il ne l'est pas
   userId: string | null;
   reload: () => void;
-  create: (name: string, visibility: Visibility) => Promise<string>;
+  // renvoie l'identifiant de la playlist créée
+  create: (values: Omit<PlaylistFormValues, "visibility">) => Promise<string>;
+  share: (playlistId: string) => Promise<void>;
   rename: (playlistId: string, name: string) => Promise<void>;
   remove: (playlistId: string) => Promise<void>;
 };
@@ -38,9 +41,23 @@ export function PlaylistsProvider({ children }: { children: ReactNode }) {
   };
 
   // pas de rechargement après une écriture : onSnapshot renvoie la liste à jour
-  const create = async (name: string, visibility: Visibility) => {
+  const create = async ({
+    name,
+    description,
+  }: Omit<PlaylistFormValues, "visibility">) => {
     if (!userId) throw new Error("Connexion nécessaire");
-    return createPlaylist({ name, visibility, ownerId: userId });
+    const trimmedDescription = description.trim();
+    return createPlaylist({
+      name: name.trim(),
+      ...(trimmedDescription ? { description: trimmedDescription } : {}),
+      visibility: "private",
+      ownerId: userId,
+    });
+  };
+
+  const share = async (playlistId: string) => {
+    if (!userId) throw new Error("Connexion nécessaire");
+    await sharePlaylist(playlistId, userId);
   };
 
   return (
@@ -50,6 +67,7 @@ export function PlaylistsProvider({ children }: { children: ReactNode }) {
         userId,
         reload,
         create,
+        share,
         rename: renamePlaylist,
         remove: deletePlaylist,
       }}

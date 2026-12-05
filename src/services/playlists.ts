@@ -1,3 +1,6 @@
+import type { Playlist, PlaylistEntry, Visibility } from "@/models/playlist";
+import { FormErrors } from "@/models/validation";
+import { db } from "@/services/firebase";
 import {
   arrayRemove,
   collection,
@@ -15,8 +18,6 @@ import {
   where,
   writeBatch,
 } from "firebase/firestore";
-import type { Playlist, PlaylistEntry, Visibility } from "@/models/playlist";
-import { db } from "@/services/firebase";
 
 const playlistsCollection = collection(db, "playlists");
 
@@ -188,4 +189,48 @@ export async function addFilm(
 
 export async function removeFilm(playlistId: string, filmId: string) {
   await deleteDoc(doc(entriesOf(playlistId), filmId));
+}
+
+// même limite que isValidPlaylist() dans firestore.rules
+export const PLAYLIST_NAME_MAX = 60;
+export const PLAYLIST_DESCRIPTION_MAX = 200;
+
+export type PlaylistFormValues = {
+  name: string;
+  description: string;
+  visibility: Visibility;
+};
+
+export function validatePlaylistName(name: string): string | undefined {
+  const trimmed = name.trim();
+  if (!trimmed) return "Indiquez un nom.";
+  if (trimmed.length > PLAYLIST_NAME_MAX) {
+    return `${PLAYLIST_NAME_MAX} caractères maximum.`;
+  }
+  return undefined;
+}
+
+export function validatePlaylist(
+  values: PlaylistFormValues,
+): FormErrors<PlaylistFormValues> {
+  const errors: FormErrors<PlaylistFormValues> = {};
+
+  const nameError = validatePlaylistName(values.name);
+  if (nameError) errors.name = nameError;
+  if (values.description.trim().length > PLAYLIST_DESCRIPTION_MAX) {
+    errors.description = `${PLAYLIST_DESCRIPTION_MAX} caractères maximum.`;
+  }
+
+  return errors;
+}
+
+// parmi playlistIds, celles qui contiennent déjà le film
+export async function playlistsContainingFilm(
+  filmId: string,
+  playlistIds: string[],
+): Promise<string[]> {
+  const snapshots = await Promise.all(
+    playlistIds.map((playlistId) => getDoc(doc(entriesOf(playlistId), filmId))),
+  );
+  return playlistIds.filter((_, index) => snapshots[index].exists());
 }

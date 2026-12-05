@@ -36,6 +36,14 @@ function RootStack() {
         <Stack.Protected guard={signedIn} redirectTo="/login">
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="films/[id]" />
+          <Stack.Screen
+            name="playlists/new"
+            options={{
+              presentation: "modal",
+              title: "Nouvelle playlist",
+              headerShown: false,
+            }}
+          />
           <Stack.Screen name="playlists/[id]" />
           <Stack.Screen name="join/index" />
           <Stack.Screen name="join/[code]" />

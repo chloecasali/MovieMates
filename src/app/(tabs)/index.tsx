@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import {
   FlatList,
   StyleSheet,
@@ -8,14 +8,18 @@ import {
   useWindowDimensions,
 } from "react-native";
 
-import { FilmCard } from "@/components/film-card";
 import { EmptyState } from "@/components/empty-state";
+import { FilmCard } from "@/components/film-card";
 import { FilmFiltersBar } from "@/components/film-filter-bar";
 import { PlaylistBadge } from "@/components/playlist-badge";
+import { PlaylistPicker } from "@/components/playlist-picker";
+import { Toast } from "@/components/toast";
 import { Screen } from "@/components/ui/screen";
 import { StatusMessage } from "@/components/ui/status-message";
 import { useFilmFilters } from "@/hooks/use-film-filters";
+import { useFilmPlaylists } from "@/hooks/use-film-playlists";
 import { useFilms } from "@/hooks/use-films";
+import { useToast } from "@/hooks/use-toast";
 import type { Film } from "@/models/film";
 import { theme } from "@/theme";
 
@@ -34,6 +38,14 @@ function columnsFor(width: number): number {
 const filmCount = (n: number) => `${n} film${n > 1 ? "s" : ""}`;
 
 export default function Index() {
+  // film dont on choisit la playlist ; null = sélecteur fermé
+  const [picking, setPicking] = useState<Film | null>(null);
+  const toast = useToast();
+  // après un ajout, le sélecteur se ferme pour laisser voir la confirmation
+  const picker = useFilmPlaylists(picking, (name) => {
+    setPicking(null);
+    toast.show(`Ajouté à ${name}`);
+  });
   // hooks en haut, avant tout retour anticipé
   const { state, reload, loadMore } = useFilms();
   const films = state.status === "success" ? state.films : NO_FILMS;
@@ -47,6 +59,7 @@ export default function Index() {
         <FilmCard
           film={item}
           onPress={() => router.push(`/films/${item.id}`)}
+          onAdd={() => setPicking(item)}
         />
       </View>
     ),
@@ -147,6 +160,32 @@ export default function Index() {
           }
         />
       )}
+      <PlaylistPicker
+        filmTitle={picking?.title ?? null}
+        playlists={picker.playlists}
+        containing={picker.containing}
+        loading={picker.loading}
+        busyId={picker.busyId}
+        error={picker.error}
+        onToggle={picker.toggle}
+        onCreatePlaylist={() => {
+          if (!picking) return;
+          const filmSnapshot = {
+            id: picking.id,
+            title: picking.title,
+            ...(picking.year ? { year: picking.year } : {}),
+            genres: picking.genres,
+            ...(picking.coverUrl ? { coverUrl: picking.coverUrl } : {}),
+          };
+          setPicking(null);
+          router.push({
+            pathname: "/playlists/new",
+            params: { filmSnapshot: JSON.stringify(filmSnapshot) },
+          });
+        }}
+        onClose={() => setPicking(null)}
+      />
+      <Toast message={toast.message} />
     </Screen>
   );
 }

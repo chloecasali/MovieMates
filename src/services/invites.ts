@@ -48,6 +48,26 @@ export async function sharePlaylist(
   playlistId: string,
   uid: string,
 ): Promise<string> {
+  const playlistSnapshot = await getDoc(doc(db, "playlists", playlistId));
+  if (!playlistSnapshot.exists()) {
+    throw new Error("La playlist est introuvable.");
+  }
+
+  const playlistData = playlistSnapshot.data();
+  if (
+    playlistData.ownerId !== uid ||
+    !Array.isArray(playlistData.memberIds) ||
+    !playlistData.memberIds.includes(uid)
+  ) {
+    throw new Error("Seul le propriétaire peut partager cette playlist.");
+  }
+  if (
+    playlistData.visibility === "shared" &&
+    typeof playlistData.inviteCode === "string"
+  ) {
+    return playlistData.inviteCode;
+  }
+
   const code = await generateAvailableCode();
   const batch = writeBatch(db);
   batch.set(doc(invitesCollection, code), {

@@ -1,17 +1,20 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { SetStateAction, useState } from "react";
-import { FlatList, Modal, Pressable, StyleSheet, View } from "react-native";
+import { SetStateAction, useEffect, useState } from "react";
+import { FlatList, StyleSheet, View } from "react-native";
 
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState } from "@/components/empty-state";
 import { EntryRow } from "@/components/EntryRow";
 import { InviteButton } from "@/components/InviteButton";
 import { MemberList } from "@/components/MemberList";
+import { Toast } from "@/components/Toast";
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
 import { Screen } from "@/components/ui/screen";
 import { StatusMessage } from "@/components/ui/status-message";
 import { TextField } from "@/components/ui/text-field";
 import { usePlaylist } from "@/hooks/use-playlist";
+import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useMembers, type PlaylistMember } from "@/hooks/useMembers";
 import {
@@ -144,8 +147,15 @@ function actionCopy(action: PlaylistAction) {
 export default function PlaylistScreen() {
   // l'écran ne reçoit que l'identifiant et recharge la playlist :
   // l'adresse /playlists/{id} marche aussi en lien direct ou après F5
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, addedTo } = useLocalSearchParams<{
+    id: string;
+    addedTo?: string;
+  }>();
   const { state, reload } = usePlaylist(id);
+  const { message: toastMessage, show: showToast } = useToast();
+  useEffect(() => {
+    if (addedTo) showToast(`Ajouté à ${addedTo}`);
+  }, [addedTo, showToast]);
   const auth = useAuth();
   const userId = auth.status === "signedIn" ? auth.user.uid : null;
   const members = useMembers(
@@ -248,66 +258,34 @@ export default function PlaylistScreen() {
           }
         />
       )}
-      <Modal
+      <ConfirmDialog
         visible={pendingAction !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => {
-          if (!isActing) setPendingAction(null);
-        }}
+        title={confirmation?.title ?? "Confirmer"}
+        message={confirmation?.message ?? ""}
+        confirmLabel={confirmation?.confirmLabel ?? "Confirmer"}
+        error={actionError}
+        busy={isActing}
+        onCancel={() => setPendingAction(null)}
+        onConfirm={confirmAction}
       >
-        <Pressable
-          accessibilityViewIsModal
-          onPress={() => {
-            if (!isActing) setPendingAction(null);
-          }}
-          style={styles.modalBackdrop}
-        >
-          <Pressable
-            style={styles.dialog}
-            onPress={(event) => event.stopPropagation()}
-          >
-            <AppText style={styles.dialogTitle} accessibilityRole="header">
-              {confirmation?.title}
-            </AppText>
-            <AppText style={styles.dialogMessage}>
-              {confirmation?.message}
-            </AppText>
-            {pendingAction?.type === "rename" ? (
-              <TextField
-                label="Nom"
-                value={newName}
-                onChangeText={(name: SetStateAction<string>) => {
-                  setNewName(name);
-                  setNameError(undefined);
-                }}
-                error={nameError}
-                maxLength={PLAYLIST_NAME_MAX}
-                autoFocus
-                editable={!isActing}
-                returnKeyType="done"
-                onSubmitEditing={confirmAction}
-              />
-            ) : null}
-            {actionError ? (
-              <AppText style={styles.dialogError}>{actionError}</AppText>
-            ) : null}
-            <View style={styles.dialogActions}>
-              <Button
-                label="Annuler"
-                variant="secondary"
-                disabled={isActing}
-                onPress={() => setPendingAction(null)}
-              />
-              <Button
-                label={confirmation?.confirmLabel ?? "Confirmer"}
-                onPress={confirmAction}
-                loading={isActing}
-              />
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+        {pendingAction?.type === "rename" ? (
+          <TextField
+            label="Nom"
+            value={newName}
+            onChangeText={(name: SetStateAction<string>) => {
+              setNewName(name);
+              setNameError(undefined);
+            }}
+            error={nameError}
+            maxLength={PLAYLIST_NAME_MAX}
+            autoFocus
+            editable={!isActing}
+            returnKeyType="done"
+            onSubmitEditing={confirmAction}
+          />
+        ) : null}
+      </ConfirmDialog>
+      <Toast message={toastMessage} />
     </Screen>
   );
 }
@@ -316,29 +294,4 @@ const styles = StyleSheet.create({
   list: { gap: theme.spacing[12], paddingBottom: theme.spacing[24] },
   header: { gap: theme.spacing[6], paddingTop: theme.spacing[16] },
   description: { color: theme.colors.muted },
-  modalBackdrop: {
-    flex: 1,
-    justifyContent: "center",
-    padding: theme.spacing[24],
-    backgroundColor: theme.colors.overlay,
-  },
-  dialog: {
-    gap: theme.spacing[12],
-    padding: theme.spacing[20],
-    borderRadius: theme.radius[18],
-    backgroundColor: theme.colors.surface,
-  },
-  dialogTitle: {
-    color: theme.colors.text,
-    fontSize: theme.typography.size[18],
-    fontWeight: theme.typography.weight.bold,
-  },
-  dialogMessage: { color: theme.colors.textSecondary },
-  dialogError: { color: theme.colors.primary },
-  dialogActions: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    gap: theme.spacing[8],
-    marginTop: theme.spacing[4],
-  },
 });

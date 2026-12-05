@@ -11,6 +11,7 @@ const INITIAL_VALUES: PlaylistFormValues = {
 // état du formulaire « Nouvelle playlist » : valeurs, erreurs, envoi
 export function usePlaylistForm(
   onSubmit: (values: PlaylistFormValues) => Promise<void>,
+  submitErrorMessage = "Impossible de créer la playlist. Réessayez.",
 ) {
   const [values, setValues] = useState(INITIAL_VALUES);
   const [errors, setErrors] = useState<FormErrors<PlaylistFormValues>>({});
@@ -46,7 +47,7 @@ export function usePlaylistForm(
     try {
       await onSubmit(values);
     } catch {
-      setFormError("Impossible de créer la playlist. Réessayez.");
+      setFormError(submitErrorMessage);
     } finally {
       sendingRef.current = false;
       setSending(false);

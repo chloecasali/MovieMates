@@ -282,8 +282,19 @@ export default function FilmDetail() {
           error={picker.error}
           onToggle={picker.toggle}
           onCreatePlaylist={() => {
+            if (!film) return;
+            const filmSnapshot = {
+              id: film.id,
+              title: film.title,
+              ...(film.year ? { year: film.year } : {}),
+              genres: film.genres,
+              ...(film.coverUrl ? { coverUrl: film.coverUrl } : {}),
+            };
             setPicking(false);
-            router.push("/playlists/new");
+            router.push({
+              pathname: "/playlists/new",
+              params: { filmSnapshot: JSON.stringify(filmSnapshot) },
+            });
           }}
           onClose={() => setPicking(false)}
         />

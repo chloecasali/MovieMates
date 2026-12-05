@@ -79,15 +79,15 @@ service cloud.firestore {
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.memberIds == [request.auth.uid]
         && isValidPlaylist();
-      // un membre renomme ou décrit la playlist, sans changer le créateur ni les membres.
-      // le partage (visibilité et code) reste réservé au créateur
+      // les membres peuvent décrire la playlist ; nom, visibilité et code restent
+      // réservés au propriétaire
       allow update: if (isMember()
           && request.resource.data.ownerId == resource.data.ownerId
           && request.resource.data.memberIds == resource.data.memberIds
           && isValidPlaylist()
           && (request.auth.uid == resource.data.ownerId
-            || !request.resource.data.diff(resource.data).affectedKeys()
-              .hasAny(['visibility', 'inviteCode'])))
+            || request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['description'])))
         || isValidInviteJoin()
         || isValidMemberRemoval();
       allow delete: if signedIn() && request.auth.uid == resource.data.ownerId;

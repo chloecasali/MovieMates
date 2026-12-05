@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 // un message court qui disparaît seul après `duration` ms
 export function useToast(duration = 2000) {
@@ -13,11 +13,14 @@ export function useToast(duration = 2000) {
     [],
   );
 
-  const show = (text: string) => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-    setMessage(text);
-    timerRef.current = setTimeout(() => setMessage(null), duration);
-  };
+  const show = useCallback(
+    (text: string) => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      setMessage(text);
+      timerRef.current = setTimeout(() => setMessage(null), duration);
+    },
+    [duration],
+  );
 
   return { message, show };
 }

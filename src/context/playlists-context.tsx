@@ -17,7 +17,8 @@ export type PlaylistsContextValue = {
   userId: string | null;
   reload: () => void;
   // renvoie l'identifiant de la playlist créée
-  create: (values: PlaylistFormValues) => Promise<string>;
+  create: (values: Omit<PlaylistFormValues, "visibility">) => Promise<string>;
+  share: (playlistId: string) => Promise<void>;
   rename: (playlistId: string, name: string) => Promise<void>;
   remove: (playlistId: string) => Promise<void>;
 };
@@ -43,27 +44,20 @@ export function PlaylistsProvider({ children }: { children: ReactNode }) {
   const create = async ({
     name,
     description,
-    visibility,
-  }: PlaylistFormValues) => {
+  }: Omit<PlaylistFormValues, "visibility">) => {
     if (!userId) throw new Error("Connexion nécessaire");
     const trimmedDescription = description.trim();
-    // créée privée, puis partagée par sharePlaylist : une playlist partagée
-    // a toujours un code d'invitation
-    const id = await createPlaylist({
+    return createPlaylist({
       name: name.trim(),
       ...(trimmedDescription ? { description: trimmedDescription } : {}),
       visibility: "private",
       ownerId: userId,
     });
-    if (visibility === "shared") {
-      try {
-        await sharePlaylist(id, userId);
-      } catch {
-        // la playlist existe déjà : elle reste privée plutôt que d'être
-        // recréée en double si l'utilisateur réessaie
-      }
-    }
-    return id;
+  };
+
+  const share = async (playlistId: string) => {
+    if (!userId) throw new Error("Connexion nécessaire");
+    await sharePlaylist(playlistId, userId);
   };
 
   return (
@@ -73,6 +67,7 @@ export function PlaylistsProvider({ children }: { children: ReactNode }) {
         userId,
         reload,
         create,
+        share,
         rename: renamePlaylist,
         remove: deletePlaylist,
       }}

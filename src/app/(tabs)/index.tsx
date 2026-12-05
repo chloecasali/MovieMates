@@ -169,8 +169,19 @@ export default function Index() {
         error={picker.error}
         onToggle={picker.toggle}
         onCreatePlaylist={() => {
+          if (!picking) return;
+          const filmSnapshot = {
+            id: picking.id,
+            title: picking.title,
+            ...(picking.year ? { year: picking.year } : {}),
+            genres: picking.genres,
+            ...(picking.coverUrl ? { coverUrl: picking.coverUrl } : {}),
+          };
           setPicking(null);
-          router.push("/playlists/new");
+          router.push({
+            pathname: "/playlists/new",
+            params: { filmSnapshot: JSON.stringify(filmSnapshot) },
+          });
         }}
         onClose={() => setPicking(null)}
       />

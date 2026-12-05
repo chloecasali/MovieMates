@@ -1,6 +1,6 @@
 import { EmptyState } from "@/components/empty-state";
-import { PlaylistPicker } from "@/components/PlaylistPicker";
-import { Toast } from "@/components/Toast";
+import { PlaylistPicker } from "@/components/playlist-picker";
+import { Toast } from "@/components/toast";
 import { AppText } from "@/components/ui/app-text";
 import { Screen } from "@/components/ui/screen";
 import { StatusMessage } from "@/components/ui/status-message";

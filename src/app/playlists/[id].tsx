@@ -2,12 +2,12 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SetStateAction, useEffect, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 
-import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
-import { EntryRow } from "@/components/EntryRow";
-import { InviteButton } from "@/components/InviteButton";
-import { MemberList } from "@/components/MemberList";
-import { Toast } from "@/components/Toast";
+import { EntryRow } from "@/components/entry-row";
+import { InviteButton } from "@/components/invite-button";
+import { MemberList } from "@/components/member-list";
+import { Toast } from "@/components/toast";
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
 import { Screen } from "@/components/ui/screen";

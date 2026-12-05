@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
-import { MatchResult } from "@/components/MatchResult";
-import { NoMatch } from "@/components/NoMatch";
+import { MatchResult } from "@/components/match-result";
+import { NoMatch } from "@/components/no-match";
 import { EmptyState } from "@/components/empty-state";
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";

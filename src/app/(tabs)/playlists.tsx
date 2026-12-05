@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Pressable, SectionList, StyleSheet, View } from "react-native";
 
 import { EmptyState } from "@/components/empty-state";
-import { PlaylistRow } from "@/components/PlaylistRow";
+import { PlaylistRow } from "@/components/playlist-row";
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
 import { Screen } from "@/components/ui/screen";

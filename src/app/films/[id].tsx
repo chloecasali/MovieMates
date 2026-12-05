@@ -1,17 +1,20 @@
-import { useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import Ionicons from "@expo/vector-icons/Ionicons";
-import { router, Stack, useLocalSearchParams } from "expo-router";
-import { StatusBar } from "expo-status-bar";
-
 import { EmptyState } from "@/components/empty-state";
+import { PlaylistPicker } from "@/components/PlaylistPicker";
+import { Toast } from "@/components/Toast";
 import { AppText } from "@/components/ui/app-text";
 import { Screen } from "@/components/ui/screen";
 import { StatusMessage } from "@/components/ui/status-message";
 import { useFilm } from "@/hooks/use-film-id";
+import { useFilmPlaylists } from "@/hooks/use-film-playlists";
+import { useToast } from "@/hooks/use-toast";
 import { GENRE_TYPE_LABELS } from "@/models/film";
 import type { Duration } from "@/models/time";
 import { theme } from "@/theme";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useState } from "react";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 function formatDuration(duration?: Duration): string | undefined {
   if (!duration) return undefined;
@@ -26,6 +29,15 @@ export default function FilmDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { state, reload } = useFilm(id);
   const [coverFailed, setCoverFailed] = useState(false);
+  // le sélecteur de playlists est-il ouvert ?
+  const [picking, setPicking] = useState(false);
+  const toast = useToast();
+  const film = state.status === "success" ? state.film : null;
+  // après un ajout, le sélecteur se ferme pour laisser voir la confirmation
+  const picker = useFilmPlaylists(picking ? film : null, (name) => {
+    setPicking(false);
+    toast.show(`Ajouté à ${name}`);
+  });
 
   const backToCatalog = () => {
     if (router.canGoBack()) {
@@ -159,7 +171,15 @@ export default function FilmDetail() {
               ) : null}
 
               <View style={styles.actions}>
-                <View style={styles.primaryAction}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Ajouter à une playlist"
+                  onPress={() => setPicking(true)}
+                  style={({ pressed }) => [
+                    styles.primaryAction,
+                    pressed && styles.pressed,
+                  ]}
+                >
                   <Ionicons
                     name="add"
                     size={20}
@@ -168,7 +188,7 @@ export default function FilmDetail() {
                   <AppText style={styles.primaryActionLabel}>
                     Ajouter à une playlist
                   </AppText>
-                </View>
+                </Pressable>
                 <View style={styles.secondaryActions}>
                   <View style={styles.secondaryAction}>
                     <Ionicons
@@ -253,6 +273,21 @@ export default function FilmDetail() {
             </View>
           </ScrollView>
         )}
+        <PlaylistPicker
+          filmTitle={picking && film ? film.title : null}
+          playlists={picker.playlists}
+          containing={picker.containing}
+          loading={picker.loading}
+          busyId={picker.busyId}
+          error={picker.error}
+          onToggle={picker.toggle}
+          onCreatePlaylist={() => {
+            setPicking(false);
+            router.push("/playlists/new");
+          }}
+          onClose={() => setPicking(false)}
+        />
+        <Toast message={toast.message} />
       </Screen>
     </>
   );
@@ -411,6 +446,7 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius[14],
     backgroundColor: theme.colors.primary,
   },
+  pressed: { opacity: 0.8 },
   primaryActionLabel: {
     color: theme.colors.onPrimary,
     fontSize: theme.typography.size[13],

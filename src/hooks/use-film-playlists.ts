@@ -1,0 +1,101 @@
+import { useEffect, useState } from "react";
+
+import { usePlaylistsContext } from "@/hooks/use-playlists-context";
+import type { Film } from "@/models/film";
+import type { Playlist } from "@/models/playlist";
+import {
+  addFilm,
+  playlistsContainingFilm,
+  removeFilm,
+} from "@/services/playlists";
+
+type CheckResult = {
+  key: string;
+  // undefined : la vérification a échoué
+  containing?: string[];
+};
+
+// Contrôleur du sélecteur : les playlists de l'utilisateur, celles qui
+// contiennent déjà le film, et l'ajout ou le retrait au toucher.
+export function useFilmPlaylists(
+  film: Film | null,
+  onAdded?: (playlistName: string) => void,
+) {
+  const { state, userId } = usePlaylistsContext();
+  const playlists = state.status === "success" ? state.playlists : [];
+  const playlistIds = playlists.map((playlist) => playlist.id).join(",");
+  // la vérification est à refaire si le film ou la liste des playlists change
+  const key = film ? `${film.id}|${playlistIds}` : "";
+
+  const [result, setResult] = useState<CheckResult>({ key: "" });
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!film) return;
+    let active = true;
+    const ids = playlistIds ? playlistIds.split(",") : [];
+
+    playlistsContainingFilm(film.id, ids)
+      .then((containing) => {
+        if (active) setResult({ key, containing });
+      })
+      .catch(() => {
+        if (active) setResult({ key });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [film, playlistIds, key]);
+
+  const ready = result.key === key;
+  const loading = !!film && (state.status === "loading" || !ready);
+  const containing = new Set(ready ? (result.containing ?? []) : []);
+  const error =
+    actionError ??
+    (state.status === "error"
+      ? state.message
+      : ready && !result.containing
+        ? "Impossible de vérifier vos playlists."
+        : null);
+
+  const toggle = async (playlist: Playlist) => {
+    if (!film || !userId || busyId || !ready) return;
+    const alreadyIn = containing.has(playlist.id);
+
+    setBusyId(playlist.id);
+    setActionError(null);
+    try {
+      if (alreadyIn) {
+        await removeFilm(playlist.id, film.id);
+      } else {
+        // instantané du film : la playlist s'affiche sans rappeler l'API
+        await addFilm(playlist.id, {
+          filmId: film.id,
+          title: film.title,
+          ...(film.year ? { year: film.year } : {}),
+          genres: film.genres,
+          ...(film.coverUrl ? { coverUrl: film.coverUrl } : {}),
+          addedBy: userId,
+        });
+      }
+      setResult((current) => {
+        const ids = current.containing ?? [];
+        return {
+          ...current,
+          containing: alreadyIn
+            ? ids.filter((id) => id !== playlist.id)
+            : [...ids, playlist.id],
+        };
+      });
+      if (!alreadyIn) onAdded?.(playlist.name);
+    } catch {
+      setActionError("Impossible de modifier la playlist. Réessayez.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return { playlists, containing, loading, busyId, error, toggle };
+}

@@ -1,4 +1,5 @@
 import type { Playlist, PlaylistEntry, Visibility } from "@/models/playlist";
+import { FormErrors } from "@/models/validation";
 import { db } from "@/services/firebase";
 import {
   arrayRemove,
@@ -221,4 +222,15 @@ export function validatePlaylist(
   }
 
   return errors;
+}
+
+// parmi playlistIds, celles qui contiennent déjà le film
+export async function playlistsContainingFilm(
+  filmId: string,
+  playlistIds: string[],
+): Promise<string[]> {
+  const snapshots = await Promise.all(
+    playlistIds.map((playlistId) => getDoc(doc(entriesOf(playlistId), filmId))),
+  );
+  return playlistIds.filter((_, index) => snapshots[index].exists());
 }

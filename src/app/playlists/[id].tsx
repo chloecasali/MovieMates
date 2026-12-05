@@ -1,5 +1,5 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { SetStateAction, useState } from "react";
 import { FlatList, Modal, Pressable, StyleSheet, View } from "react-native";
 
 import { EmptyState } from "@/components/empty-state";
@@ -10,14 +10,21 @@ import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
 import { Screen } from "@/components/ui/screen";
 import { StatusMessage } from "@/components/ui/status-message";
+import { TextField } from "@/components/ui/text-field";
+import { usePlaylist } from "@/hooks/use-playlist";
 import { useAuth } from "@/hooks/useAuth";
 import { useMembers, type PlaylistMember } from "@/hooks/useMembers";
-import { usePlaylist } from "@/hooks/use-playlist";
-import type { Playlist, PlaylistEntry } from "@/models/playlist";
+import {
+  validatePlaylistName,
+  type Playlist,
+  type PlaylistEntry,
+} from "@/models/playlist";
 import {
   deletePlaylist,
   leavePlaylist,
+  PLAYLIST_NAME_MAX,
   removeMember,
+  renamePlaylist,
 } from "@/services/playlists";
 import { theme } from "@/theme";
 
@@ -26,6 +33,8 @@ const headerOptions = {
   headerStyle: { backgroundColor: theme.colors.background },
   headerTintColor: theme.colors.text,
   headerShadowVisible: false,
+  // flèche seule : sinon iOS affiche le nom du groupe « (tabs) »
+  headerBackButtonDisplayMode: "minimal" as const,
 };
 
 const keyExtractor = (entry: PlaylistEntry) => entry.filmId;
@@ -71,6 +80,13 @@ function PlaylistHeader({
       />
       {isOwner ? (
         <Button
+          label="Renommer la playlist"
+          variant="secondary"
+          onPress={() => onRequestAction({ type: "rename" })}
+        />
+      ) : null}
+      {isOwner ? (
+        <Button
           label="Supprimer la playlist"
           variant="secondary"
           onPress={() => onRequestAction({ type: "delete" })}
@@ -87,11 +103,19 @@ function PlaylistHeader({
 }
 
 type PlaylistAction =
+  | { type: "rename" }
   | { type: "leave" }
   | { type: "delete" }
   | { type: "remove"; member: PlaylistMember };
 
 function actionCopy(action: PlaylistAction) {
+  if (action.type === "rename") {
+    return {
+      title: "Renommer la playlist",
+      message: "Le nouveau nom s'affiche aussitôt chez tous les membres.",
+      confirmLabel: "Enregistrer",
+    };
+  }
   if (action.type === "delete") {
     return {
       title: "Supprimer la playlist ?",
@@ -132,20 +156,40 @@ export default function PlaylistScreen() {
   );
   const [isActing, setIsActing] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [newName, setNewName] = useState("");
+  const [nameError, setNameError] = useState<string>();
   const title = state.status === "success" ? state.playlist.name : "Playlist";
 
   const requestAction = (action: PlaylistAction) => {
     setActionError("");
+    setNameError(undefined);
+    // le champ part du nom actuel
+    if (action.type === "rename") setNewName(title);
     setPendingAction(action);
   };
 
   const confirmAction = async () => {
     if (!pendingAction || isActing) return;
 
+    if (pendingAction.type === "rename") {
+      const error = validatePlaylistName(newName);
+      setNameError(error);
+      if (error) return;
+      // nom inchangé : rien à écrire
+      if (newName.trim() === title) {
+        setPendingAction(null);
+        return;
+      }
+    }
+
     setIsActing(true);
     setActionError("");
     try {
-      if (pendingAction.type === "delete") {
+      if (pendingAction.type === "rename") {
+        // l'en-tête se met à jour seul : usePlaylist écoute la playlist
+        await renamePlaylist(id, newName.trim());
+        setPendingAction(null);
+      } else if (pendingAction.type === "delete") {
         await deletePlaylist(id);
         setPendingAction(null);
         router.replace("/(tabs)/playlists");
@@ -229,6 +273,22 @@ export default function PlaylistScreen() {
             <AppText style={styles.dialogMessage}>
               {confirmation?.message}
             </AppText>
+            {pendingAction?.type === "rename" ? (
+              <TextField
+                label="Nom"
+                value={newName}
+                onChangeText={(name: SetStateAction<string>) => {
+                  setNewName(name);
+                  setNameError(undefined);
+                }}
+                error={nameError}
+                maxLength={PLAYLIST_NAME_MAX}
+                autoFocus
+                editable={!isActing}
+                returnKeyType="done"
+                onSubmitEditing={confirmAction}
+              />
+            ) : null}
             {actionError ? (
               <AppText style={styles.dialogError}>{actionError}</AppText>
             ) : null}

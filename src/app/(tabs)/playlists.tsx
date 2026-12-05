@@ -123,6 +123,10 @@ export default function Playlists() {
                 variant="secondary"
                 onPress={() => router.push("/join")}
               />
+              <Button
+                label="Nouvelle playlist"
+                onPress={() => router.push("/playlists/new")}
+              />
               <View style={styles.filters}>
                 {FILTERS.map((item) => {
                   const selected = filter === item.id;

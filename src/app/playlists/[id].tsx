@@ -11,11 +11,10 @@ import { FlatList, StyleSheet, View } from "react-native";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { EntryRow } from "@/components/entry-row";
-import { InviteButton } from "@/components/invite-button";
-import { MemberList } from "@/components/member-list";
+import { PlaylistHero, RoundIconButton } from "@/components/playlist-hero";
+import { PlaylistOptionsSheet } from "@/components/playlist-options-sheet";
 import { Toast } from "@/components/toast";
 import { AppText } from "@/components/ui/app-text";
-import { Button } from "@/components/ui/button";
 import { Screen } from "@/components/ui/screen";
 import { StatusMessage } from "@/components/ui/status-message";
 import { TextField } from "@/components/ui/text-field";
@@ -23,11 +22,7 @@ import { usePlaylist } from "@/hooks/use-playlist";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useMembers, type PlaylistMember } from "@/hooks/useMembers";
-import {
-  validatePlaylistName,
-  type Playlist,
-  type PlaylistEntry,
-} from "@/models/playlist";
+import { validatePlaylistName, type PlaylistEntry } from "@/models/playlist";
 import {
   deletePlaylist,
   leavePlaylist,
@@ -35,20 +30,19 @@ import {
   removeMember,
   renamePlaylist,
 } from "@/services/playlists";
+import { startSession } from "@/services/sessions";
+import { invite } from "@/services/share";
 import { theme } from "@/theme";
 
-// en-tête sombre, comme le reste de l'appli
-const headerOptions = {
-  headerStyle: { backgroundColor: theme.colors.background },
-  headerTintColor: theme.colors.text,
-  headerShadowVisible: false,
-  // flèche seule : sinon iOS affiche le nom du groupe « (tabs) »
-  headerBackButtonDisplayMode: "minimal" as const,
+// l'en-tête natif est masqué : la maquette dessine le sien (PlaylistHero)
+const screenOptions = { headerShown: false };
+
+const goBack = () => {
+  if (router.canGoBack()) router.back();
+  else router.replace("/(tabs)/playlists");
 };
 
 const keyExtractor = (entry: PlaylistEntry) => entry.filmId;
-
-const filmCount = (n: number) => `${n} film${n > 1 ? "s" : ""}`;
 
 const EMPTY_MEMBER_IDS: string[] = [];
 
@@ -56,59 +50,15 @@ function memberDisplayName(member: PlaylistMember): string {
   return member.displayName?.trim() || member.email?.split("@")[0] || "Membre";
 }
 
-function PlaylistHeader({
-  playlist,
-  count,
-  members,
-  userId,
-  onRequestAction,
-}: {
-  playlist: Playlist;
-  count: number;
-  members: PlaylistMember[];
-  userId: string | null;
-  onRequestAction: (action: PlaylistAction) => void;
-}) {
-  const isOwner = userId === playlist.ownerId;
-
+// titre de la liste, façon onglet : les films « vus » n'existent pas encore
+function FilmsHeading({ count }: { count: number }) {
   return (
-    <View style={styles.header}>
-      {playlist.description ? (
-        <AppText style={styles.description}>{playlist.description}</AppText>
-      ) : null}
-      <AppText variant="caption">
-        {playlist.visibility === "shared" ? "Partagée" : "Privée"} ·{" "}
-        {filmCount(count)}
-      </AppText>
-      {playlist.visibility === "shared" && playlist.inviteCode ? (
-        <InviteButton code={playlist.inviteCode} />
-      ) : null}
-      <MemberList
-        members={members}
-        ownerId={playlist.ownerId}
-        canRemoveMembers={isOwner}
-        onRemoveMember={(member) => onRequestAction({ type: "remove", member })}
-      />
-      {isOwner ? (
-        <Button
-          label="Renommer la playlist"
-          variant="secondary"
-          onPress={() => onRequestAction({ type: "rename" })}
-        />
-      ) : null}
-      {isOwner ? (
-        <Button
-          label="Supprimer la playlist"
-          variant="secondary"
-          onPress={() => onRequestAction({ type: "delete" })}
-        />
-      ) : (
-        <Button
-          label="Quitter la playlist"
-          variant="secondary"
-          onPress={() => onRequestAction({ type: "leave" })}
-        />
-      )}
+    <View style={styles.headingBar}>
+      <View style={styles.heading}>
+        <AppText style={styles.headingLabel} accessibilityRole="header">
+          Films ({count})
+        </AppText>
+      </View>
     </View>
   );
 }
@@ -206,14 +156,49 @@ export default function PlaylistScreen() {
   const [actionError, setActionError] = useState("");
   const [newName, setNewName] = useState("");
   const [nameError, setNameError] = useState<string>();
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  const [matching, setMatching] = useState(false);
   const title = state.status === "success" ? state.playlist.name : "Playlist";
+  const closeOptions = useCallback(() => setOptionsOpen(false), []);
 
   const requestAction = (action: PlaylistAction) => {
     setActionError("");
     setNameError(undefined);
     // le champ part du nom actuel
     if (action.type === "rename") setNewName(title);
+    setOptionsOpen(false);
     setPendingAction(action);
+  };
+
+  const handleInvite = async (code: string) => {
+    setInviting(true);
+    try {
+      const result = await invite(code);
+      if (result === "copied") showToast("Lien copié dans le presse-papiers.");
+    } catch {
+      showToast("Impossible de partager le lien. Réessayez.");
+    } finally {
+      setInviting(false);
+    }
+  };
+
+  // lance (ou reprend) la session de cette playlist, puis ouvre l'onglet Match
+  const handleMatch = async () => {
+    if (!userId || matching) return;
+    setMatching(true);
+    try {
+      await startSession(id, userId);
+      router.navigate("/(tabs)/match");
+    } catch (error) {
+      showToast(
+        error instanceof Error
+          ? error.message
+          : "Impossible de démarrer la session. Réessayez.",
+      );
+    } finally {
+      setMatching(false);
+    }
   };
 
   const confirmAction = async () => {
@@ -259,43 +244,81 @@ export default function PlaylistScreen() {
 
   const confirmation = pendingAction ? actionCopy(pendingAction) : null;
 
+  if (state.status !== "success") {
+    return (
+      <Screen>
+        <Stack.Screen options={screenOptions} />
+        <View style={styles.topBar}>
+          <RoundIconButton
+            icon="chevron-back"
+            label="Retour"
+            onPress={goBack}
+          />
+        </View>
+        {state.status === "loading" ? (
+          <StatusMessage kind="loading" message="Chargement de la playlist…" />
+        ) : state.status === "not-found" ? (
+          <EmptyState
+            icon="albums-outline"
+            title="Playlist introuvable"
+            message="Aucune playlist ne correspond à cet identifiant."
+          />
+        ) : (
+          <StatusMessage
+            kind="error"
+            message={state.message}
+            onRetry={reload}
+          />
+        )}
+      </Screen>
+    );
+  }
+
+  const { playlist, entries } = state;
+  const inviteCode = playlist.inviteCode;
+
   return (
-    <Screen>
-      <Stack.Screen options={{ ...headerOptions, title }} />
-      {state.status === "loading" ? (
-        <StatusMessage kind="loading" message="Chargement de la playlist…" />
-      ) : state.status === "not-found" ? (
-        <EmptyState
-          icon="albums-outline"
-          title="Playlist introuvable"
-          message="Aucune playlist ne correspond à cet identifiant."
-        />
-      ) : state.status === "error" ? (
-        <StatusMessage kind="error" message={state.message} onRetry={reload} />
-      ) : (
-        <FlatList
-          data={state.entries}
-          keyExtractor={keyExtractor}
-          renderItem={renderItem}
-          ListHeaderComponent={
-            <PlaylistHeader
-              playlist={state.playlist}
-              count={state.entries.length}
-              members={members}
-              userId={userId}
-              onRequestAction={requestAction}
-            />
-          }
-          contentContainerStyle={styles.list}
-          ListEmptyComponent={
-            <EmptyState
-              icon="film-outline"
-              title="Aucun film pour l'instant"
-              message="Les films ajoutés à cette playlist apparaîtront ici."
-            />
-          }
-        />
-      )}
+    <View style={styles.root}>
+      <Stack.Screen options={screenOptions} />
+      <PlaylistHero
+        playlist={playlist}
+        count={entries.length}
+        memberNames={members.map(memberDisplayName)}
+        onBack={goBack}
+        onOptions={() => setOptionsOpen(true)}
+        onInvite={() => {
+          if (inviteCode) void handleInvite(inviteCode);
+        }}
+        inviting={inviting}
+        onMatch={() => void handleMatch()}
+        matching={matching}
+        onAdd={() => router.navigate("/")}
+      />
+      <FlatList
+        data={entries}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
+        ListHeaderComponent={<FilmsHeading count={entries.length} />}
+        contentContainerStyle={styles.list}
+        ListEmptyComponent={
+          <EmptyState
+            icon="film-outline"
+            title="Aucun film pour l'instant"
+            message="Les films ajoutés à cette playlist apparaîtront ici."
+          />
+        }
+      />
+      <PlaylistOptionsSheet
+        visible={optionsOpen}
+        playlist={playlist}
+        members={members}
+        isOwner={userId === playlist.ownerId}
+        onClose={closeOptions}
+        onRename={() => requestAction({ type: "rename" })}
+        onDelete={() => requestAction({ type: "delete" })}
+        onLeave={() => requestAction({ type: "leave" })}
+        onRemoveMember={(member) => requestAction({ type: "remove", member })}
+      />
       <ConfirmDialog
         visible={pendingAction !== null}
         title={confirmation?.title ?? "Confirmer"}
@@ -324,12 +347,35 @@ export default function PlaylistScreen() {
         ) : null}
       </ConfirmDialog>
       <Toast message={toastMessage} />
-    </Screen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: theme.spacing[12], paddingBottom: theme.spacing[24] },
-  header: { gap: theme.spacing[6], paddingTop: theme.spacing[16] },
-  description: { color: theme.colors.muted },
+  root: { flex: 1, backgroundColor: theme.colors.background },
+  topBar: { paddingTop: theme.spacing[8], paddingBottom: theme.spacing[8] },
+  list: {
+    flexGrow: 1,
+    paddingHorizontal: theme.spacing.screen,
+    paddingBottom: theme.spacing[24],
+    gap: theme.spacing[4],
+  },
+  headingBar: {
+    flexDirection: "row",
+    marginTop: theme.spacing[16],
+    marginBottom: theme.spacing[10],
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  heading: {
+    height: 44,
+    justifyContent: "center",
+    marginBottom: -1,
+    borderBottomWidth: 2,
+    borderBottomColor: theme.colors.primary,
+  },
+  headingLabel: {
+    fontSize: theme.typography.size[15],
+    fontWeight: theme.typography.weight.semibold,
+  },
 });

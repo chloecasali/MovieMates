@@ -24,7 +24,19 @@ export async function joinWithCode(
   if (!inviteSnapshot.exists()) return undefined;
 
   const { playlistId } = inviteSnapshot.data() as { playlistId: string };
-  await updateDoc(doc(db, "playlists", playlistId), {
+  const playlistRef = doc(db, "playlists", playlistId);
+
+  // déjà membre (propriétaire compris) : les règles refuseraient l'ajout, on ouvre directement
+  const alreadyMember = await getDoc(playlistRef).then(
+    (snapshot) =>
+      Array.isArray(snapshot.data()?.memberIds) &&
+      snapshot.data()?.memberIds.includes(uid),
+    // lecture refusée par les règles : on n'est pas encore membre
+    () => false,
+  );
+  if (alreadyMember) return playlistId;
+
+  await updateDoc(playlistRef, {
     memberIds: arrayUnion(uid),
     // rangé sous l'uid : les règles vérifient que chacun donne lui-même un code valide
     [`joinCodes.${uid}`]: code,

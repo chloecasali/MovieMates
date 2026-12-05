@@ -12,7 +12,7 @@ type PosterProps = {
 };
 
 // même film → même couleur d'affiche de secours, à chaque rendu
-function posterColor(id: string): string {
+export function posterColor(id: string): string {
   const palette = theme.colors.posters;
   let sum = 0;
   for (const char of id) sum += char.charCodeAt(0);

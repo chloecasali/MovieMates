@@ -7,13 +7,25 @@ import { theme } from "@/theme";
 
 type PlaylistRowProps = {
   playlist: Playlist;
+  filmCount?: number | null;
+  memberNameById?: ReadonlyMap<string, string>;
   onPress: (id: string) => void;
 };
 
-export function PlaylistRow({ playlist, onPress }: PlaylistRowProps) {
+export function PlaylistRow({
+  playlist,
+  filmCount,
+  memberNameById,
+  onPress,
+}: PlaylistRowProps) {
   const memberIds = playlist.memberIds.slice(0, 3);
-  const filmCount = playlist.filmCount ?? 0;
-  const filmLabel = `${filmCount} film${filmCount === 1 ? "" : "s"}`;
+  const count = filmCount === undefined ? playlist.filmCount : filmCount;
+  const filmLabel =
+    count === null
+      ? "films indisponibles"
+      : count === undefined
+        ? "Chargement des films…"
+        : `${count} film${count === 1 ? "" : "s"}`;
   const visibilityLabel =
     playlist.visibility === "shared" ? "partagée" : "perso";
 
@@ -38,7 +50,10 @@ export function PlaylistRow({ playlist, onPress }: PlaylistRowProps) {
             key={memberId}
             style={[styles.avatarSlot, index > 0 && styles.avatarOverlap]}
           >
-            <Avatar name={avatarName(memberId)} size={24} />
+            <Avatar
+              name={memberNameById?.get(memberId) ?? avatarName(memberId)}
+              size={24}
+            />
           </View>
         ))}
       </View>

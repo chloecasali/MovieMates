@@ -1,5 +1,5 @@
 import type { Genre } from "@/models/film";
-import type { PlaylistEntry } from "@/models/playlist";
+import type { Playlist, PlaylistEntry } from "@/models/playlist";
 
 // une session de match : les membres d'une playlist votent sur ses films
 // jusqu'à trouver un film aimé par tous
@@ -21,6 +21,21 @@ export type MatchSession = {
 export type Vote = { uid: string; filmId: string; liked: boolean };
 
 export type FilmLikes = { filmId: string; likes: number };
+
+export function hasMatchMembers(
+  playlist: Pick<Playlist, "visibility" | "memberIds">,
+): boolean {
+  return (
+    playlist.visibility === "shared" && new Set(playlist.memberIds).size >= 2
+  );
+}
+
+export function canStartMatch(
+  playlist: Pick<Playlist, "visibility" | "memberIds">,
+  filmCount: number,
+): boolean {
+  return hasMatchMembers(playlist) && filmCount >= 2;
+}
 
 // premier film aimé par tous les membres, ou undefined.
 // un « Passer » ne compte jamais : seuls les votes liked comptent

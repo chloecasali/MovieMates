@@ -162,8 +162,8 @@ export function PlaylistHero({
               <ActivityIndicator color={theme.colors.onPrimary} />
             ) : (
               <Ionicons
-                name="copy-outline"
-                size={18}
+                name="shuffle-outline"
+                size={20}
                 color={theme.colors.onPrimary}
               />
             )}

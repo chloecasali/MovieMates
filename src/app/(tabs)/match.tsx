@@ -1,41 +1,272 @@
-import { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
-
+import { EmptyState } from "@/components/empty-state";
+import { MatchProgress } from "@/components/match-progress";
 import { MatchResult } from "@/components/match-result";
 import { NoMatch } from "@/components/no-match";
-import { EmptyState } from "@/components/empty-state";
+import { SwipeDeck } from "@/components/swipe-deck";
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
 import { Screen } from "@/components/ui/screen";
 import { StatusMessage } from "@/components/ui/status-message";
+import { useMatchSession } from "@/hooks/use-match-session";
 import { usePlaylistsContext } from "@/hooks/use-playlists-context";
 import {
+  canStartMatch,
+  hasMatchMembers,
   isFinished,
   rankByLikes,
   type MatchSession,
-  type Vote,
 } from "@/models/match";
 import type { Playlist } from "@/models/playlist";
-import {
-  restartSession,
-  startSession,
-  watchPlaylistMatch,
-} from "@/services/sessions";
+import { subscribeToEntries } from "@/services/playlists";
+import { restartSession, startSession } from "@/services/sessions";
 import { theme } from "@/theme";
+import { router } from "expo-router";
+import { useEffect, useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
 
-type WatchedSession = {
-  loaded: boolean;
-  session: MatchSession | null;
-  votes: Vote[];
-  error: boolean;
-};
+type EntryCount = { status: "error" } | { status: "ready"; count: number };
 
-const emptyWatchedSession = (): WatchedSession => ({
-  loaded: false,
-  session: null,
-  votes: [],
-  error: false,
-});
+function MatchPlaylistPicker({
+  playlists,
+  busyId,
+  actionError,
+  onLaunch,
+}: {
+  playlists: Playlist[];
+  busyId: string | null;
+  actionError: string;
+  onLaunch: (playlist: Playlist) => void;
+}) {
+  const eligible = playlists.filter(hasMatchMembers);
+  const eligibleIdsKey = JSON.stringify(
+    eligible.map((playlist) => playlist.id),
+  );
+  const [entryCountState, setEntryCounts] = useState<{
+    key: string;
+    counts: Record<string, EntryCount>;
+  }>({ key: "", counts: {} });
+  const entryCounts =
+    entryCountState.key === eligibleIdsKey ? entryCountState.counts : {};
+
+  useEffect(() => {
+    const playlistIds = JSON.parse(eligibleIdsKey) as string[];
+    const stops = playlistIds.map((playlistId) =>
+      subscribeToEntries(
+        playlistId,
+        (entries) =>
+          setEntryCounts((current) => {
+            const counts = current.key === eligibleIdsKey ? current.counts : {};
+            return {
+              key: eligibleIdsKey,
+              counts: {
+                ...counts,
+                [playlistId]: { status: "ready", count: entries.length },
+              },
+            };
+          }),
+        () =>
+          setEntryCounts((current) => {
+            const counts = current.key === eligibleIdsKey ? current.counts : {};
+            return {
+              key: eligibleIdsKey,
+              counts: { ...counts, [playlistId]: { status: "error" } },
+            };
+          }),
+      ),
+    );
+
+    return () => stops.forEach((stop) => stop());
+  }, [eligibleIdsKey]);
+
+  return (
+    <ScrollView contentContainerStyle={styles.list}>
+      <View style={styles.heading}>
+        <AppText style={styles.title} accessibilityRole="header">
+          Match
+        </AppText>
+        <AppText style={styles.message}>
+          Choisissez une playlist partagée pour lancer ou rejoindre une session.
+        </AppText>
+      </View>
+      {actionError ? (
+        <AppText style={styles.error} accessibilityRole="alert">
+          {actionError}
+        </AppText>
+      ) : null}
+      {eligible.map((playlist) => {
+        const entryCount = entryCounts[playlist.id];
+        const ready = entryCount?.status === "ready";
+        const available = ready && canStartMatch(playlist, entryCount.count);
+        const description =
+          entryCount?.status === "error"
+            ? "Impossible de vérifier les films de cette playlist."
+            : !ready
+              ? "Vérification des films…"
+              : entryCount.count < 2
+                ? `Ajoutez encore ${2 - entryCount.count} film${2 - entryCount.count > 1 ? "s" : ""}.`
+                : `${playlist.memberIds.length} membres · ${entryCount.count} films`;
+
+        return (
+          <View key={playlist.id} style={styles.playlistCard}>
+            <View style={styles.playlistDetails}>
+              <AppText style={styles.playlistName} numberOfLines={2}>
+                {playlist.name}
+              </AppText>
+              <AppText variant="caption">{description}</AppText>
+            </View>
+            <Button
+              label={
+                busyId === playlist.id ? "Préparation…" : "Lancer / rejoindre"
+              }
+              onPress={() => onLaunch(playlist)}
+              loading={busyId === playlist.id}
+              disabled={!available || busyId !== null}
+            />
+          </View>
+        );
+      })}
+      {eligible.length === 0 ? (
+        <EmptyState
+          icon="albums-outline"
+          title={
+            playlists.length === 0
+              ? "Aucune playlist"
+              : "Aucune playlist partagée"
+          }
+          message={
+            playlists.length === 0
+              ? "Créez ou rejoignez une playlist partagée pour lancer un match."
+              : "Une playlist doit être partagée avec au moins 2 membres."
+          }
+        />
+      ) : null}
+      {busyId ? (
+        <StatusMessage kind="loading" message="Préparation de la session…" />
+      ) : null}
+    </ScrollView>
+  );
+}
+
+function ActiveMatchSession({
+  playlist,
+  userId,
+  onExit,
+}: {
+  playlist: Playlist;
+  userId: string;
+  onExit: () => void;
+}) {
+  const {
+    loading,
+    error,
+    session,
+    votes,
+    remaining,
+    memberProgress,
+    done,
+    total,
+    voteError,
+    swipe,
+    retry,
+  } = useMatchSession(playlist.id, userId);
+  const [restarting, setRestarting] = useState(false);
+  const [restartError, setRestartError] = useState("");
+
+  const restart = async (currentSession: MatchSession) => {
+    setRestarting(true);
+    setRestartError("");
+    try {
+      await restartSession(currentSession, userId);
+    } catch (restartFailure) {
+      setRestartError(
+        restartFailure instanceof Error
+          ? restartFailure.message
+          : "Impossible de démarrer une nouvelle session. Réessayez.",
+      );
+    } finally {
+      setRestarting(false);
+    }
+  };
+
+  if (loading) {
+    return <StatusMessage kind="loading" message="Chargement de la session…" />;
+  }
+
+  if (error) {
+    return (
+      <StatusMessage
+        kind="error"
+        message="Impossible de charger la session."
+        onRetry={retry}
+      />
+    );
+  }
+
+  if (!session) {
+    return (
+      <View style={styles.missingSession}>
+        <StatusMessage
+          kind="info"
+          message="Aucune session ouverte pour cette playlist."
+        />
+        <Button label="Retour aux playlists" onPress={onExit} />
+      </View>
+    );
+  }
+
+  const matchedFilmId = session.matchedFilmId;
+  if (session.status === "matched" && matchedFilmId) {
+    return (
+      <MatchResult
+        movieId={matchedFilmId}
+        onRestart={() => void restart(session)}
+        restarting={restarting}
+        restartError={restartError}
+      />
+    );
+  }
+
+  if (session.status === "open" && isFinished(votes, session)) {
+    return (
+      <NoMatch
+        ranking={rankByLikes(votes).slice(0, 3)}
+        onRestart={() => void restart(session)}
+        restarting={restarting}
+        restartError={restartError}
+      />
+    );
+  }
+
+  if (session.status === "closed") {
+    return (
+      <StatusMessage kind="loading" message="Préparation de la session…" />
+    );
+  }
+
+  return (
+    <View style={styles.swipe}>
+      <MatchProgress
+        playlistName={playlist.name}
+        done={done}
+        total={total}
+        members={memberProgress}
+        onQuit={onExit}
+      />
+      {voteError ? (
+        <AppText style={styles.error} accessibilityRole="alert">
+          {voteError}
+        </AppText>
+      ) : null}
+      <SwipeDeck
+        cards={remaining}
+        onSwipe={swipe}
+        onOpenDetails={(card) =>
+          router.push({ pathname: "/films/[id]", params: { id: card.filmId } })
+        }
+      />
+    </View>
+  );
+}
 
 function MatchSessionsView({
   playlists,
@@ -44,73 +275,21 @@ function MatchSessionsView({
   playlists: Playlist[];
   userId: string;
 }) {
-  const [sessions, setSessions] = useState<Record<string, WatchedSession>>({});
-  const [attempt, setAttempt] = useState(0);
+  const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(
+    null,
+  );
   const [workingAction, setWorkingAction] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
-  const playlistIds = playlists.map((playlist) => playlist.id).join("|");
-
-  useEffect(() => {
-    const stops = playlists.map((playlist) => {
-      const setSession = (session: MatchSession | null, votes: Vote[]) => {
-        setSessions((current) => ({
-          ...current,
-          [playlist.id]: {
-            loaded: true,
-            session,
-            votes,
-            error: false,
-          },
-        }));
-      };
-
-      return watchPlaylistMatch(playlist.id, setSession, () =>
-        setSessions((current) => ({
-          ...current,
-          [playlist.id]: {
-            ...(current[playlist.id] ?? emptyWatchedSession()),
-            loaded: true,
-            error: true,
-          },
-        })),
-      );
-    });
-
-    return () => stops.forEach((stop) => stop());
-    // The keyed parent remounts this view when the playlist list changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playlistIds, attempt]);
-
-  const loaded = playlists.every((playlist) => sessions[playlist.id]?.loaded);
-  const hasError = playlists.some((playlist) => sessions[playlist.id]?.error);
-  const active = playlists
-    .map((playlist) => ({
-      playlist,
-      watched: sessions[playlist.id],
-    }))
-    .filter(
-      (item): item is { playlist: Playlist; watched: WatchedSession } =>
-        !!item.watched?.session && item.watched.session.status !== "closed",
-    )
-    .sort(
-      (a, b) =>
-        b.watched.session!.createdAt.getTime() -
-        a.watched.session!.createdAt.getTime(),
-    )[0];
-
-  const session = active?.watched.session;
-  const votes = active?.watched.votes ?? [];
-  const matchedFilmId = session?.matchedFilmId;
-  const noMatch =
-    session?.status === "open" && isFinished(votes, session)
-      ? rankByLikes(votes).slice(0, 3)
-      : null;
+  const selectedPlaylist = playlists.find(
+    (playlist) => playlist.id === selectedPlaylistId,
+  );
 
   const start = async (playlist: Playlist) => {
     setWorkingAction(playlist.id);
     setActionError("");
     try {
       await startSession(playlist.id, userId);
+      setSelectedPlaylistId(playlist.id);
     } catch (error) {
       setActionError(
         error instanceof Error
@@ -122,134 +301,24 @@ function MatchSessionsView({
     }
   };
 
-  const restart = async (currentSession: MatchSession) => {
-    setWorkingAction(currentSession.id);
-    setActionError("");
-    try {
-      await restartSession(currentSession, userId);
-    } catch (error) {
-      setActionError(
-        error instanceof Error
-          ? error.message
-          : "Impossible de démarrer une nouvelle session. Réessayez.",
-      );
-    } finally {
-      setWorkingAction(null);
-    }
-  };
-
-  if (!loaded) {
-    return <StatusMessage kind="loading" message="Recherche d’une session…" />;
-  }
-
-  if (hasError) {
+  if (selectedPlaylistId && selectedPlaylist) {
     return (
-      <StatusMessage
-        kind="error"
-        message="Impossible de charger les sessions."
-        onRetry={() => {
-          setSessions({});
-          setAttempt((current) => current + 1);
-        }}
+      <ActiveMatchSession
+        key={selectedPlaylist.id}
+        playlist={selectedPlaylist}
+        userId={userId}
+        onExit={() => setSelectedPlaylistId(null)}
       />
-    );
-  }
-
-  if (workingAction && (session?.status === "closed" || !session)) {
-    return (
-      <StatusMessage kind="loading" message="Préparation de la session…" />
-    );
-  }
-
-  if (session?.status === "matched" && matchedFilmId) {
-    return (
-      <MatchResult
-        movieId={matchedFilmId}
-        onRestart={() => void restart(session)}
-        restarting={workingAction === session.id}
-        restartError={actionError}
-      />
-    );
-  }
-
-  if (session?.status === "open" && noMatch) {
-    return (
-      <NoMatch
-        ranking={noMatch}
-        onRestart={() => void restart(session)}
-        restarting={workingAction === session.id}
-        restartError={actionError}
-      />
-    );
-  }
-
-  if (session?.status === "open") {
-    return (
-      <View style={styles.progress}>
-        <AppText style={styles.title} accessibilityRole="header">
-          Match en cours
-        </AppText>
-        <AppText style={styles.playlistName}>{active?.playlist.name}</AppText>
-        <AppText style={styles.message}>
-          Les votes sont en cours. Le résultat s&apos;affichera ici dès que tout
-          le monde aura trouvé le même film.
-        </AppText>
-        <AppText variant="caption">
-          {session.candidateIds.length} film
-          {session.candidateIds.length === 1 ? "" : "s"} à départager
-        </AppText>
-      </View>
     );
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.list}>
-      <View style={styles.heading}>
-        <AppText style={styles.title} accessibilityRole="header">
-          Match
-        </AppText>
-        <AppText style={styles.message}>
-          Choisissez une playlist pour lancer une session.
-        </AppText>
-      </View>
-      {actionError ? (
-        <AppText style={styles.error} accessibilityRole="alert">
-          {actionError}
-        </AppText>
-      ) : null}
-      {playlists.map((playlist) => {
-        const closedSession =
-          sessions[playlist.id]?.session?.status === "closed";
-        return (
-          <View key={playlist.id} style={styles.playlistCard}>
-            <View style={styles.playlistDetails}>
-              <AppText style={styles.playlistName} numberOfLines={2}>
-                {playlist.name}
-              </AppText>
-              <AppText variant="caption">
-                {closedSession ? "Session terminée" : "Prête à jouer"}
-              </AppText>
-            </View>
-            <Button
-              label={workingAction === playlist.id ? "Préparation…" : "Lancer"}
-              onPress={() => void start(playlist)}
-              loading={workingAction === playlist.id}
-              disabled={workingAction !== null}
-            />
-          </View>
-        );
-      })}
-      {playlists.length === 0 ? (
-        <EmptyState
-          icon="albums-outline"
-          title="Aucune playlist"
-          message="Créez ou rejoignez une playlist pour lancer un match."
-        />
-      ) : null}
-      {workingAction ? (
-        <StatusMessage kind="loading" message="Préparation de la session…" />
-      ) : null}
-    </ScrollView>
+    <MatchPlaylistPicker
+      playlists={playlists}
+      busyId={workingAction}
+      actionError={actionError}
+      onLaunch={(playlist) => void start(playlist)}
+    />
   );
 }
 
@@ -303,13 +372,6 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weight.extrabold,
   },
   message: { color: theme.colors.muted, fontSize: theme.typography.size[15] },
-  progress: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: theme.spacing[12],
-    paddingVertical: theme.spacing[24],
-  },
   playlistCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -325,4 +387,6 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weight.semibold,
   },
   error: { color: theme.colors.primary },
+  swipe: { flex: 1 },
+  missingSession: { flex: 1, gap: theme.spacing[12] },
 });

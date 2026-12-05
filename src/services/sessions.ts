@@ -11,7 +11,13 @@ import {
   type Transaction,
 } from "firebase/firestore";
 import type { Genre } from "@/models/film";
-import { computeMatch, type MatchSession, type Vote } from "@/models/match";
+import {
+  canStartMatch,
+  computeMatch,
+  hasMatchMembers,
+  type MatchSession,
+  type Vote,
+} from "@/models/match";
 import { db } from "@/services/firebase";
 import { toSession, toVote } from "@/services/converters";
 import { getPlaylist } from "@/services/playlists";
@@ -28,10 +34,10 @@ function sessionLock(playlistId: string) {
 
 // Le document de verrou est commun à tous les lancements de cette playlist.
 // Chaque lancement le lit dans sa transaction avant de créer une session.
-async function openSessionId(
+async function openSession(
   transaction: Transaction,
   playlistId: string,
-): Promise<string | undefined> {
+): Promise<MatchSession | undefined> {
   const lockSnapshot = await transaction.get(sessionLock(playlistId));
   if (!lockSnapshot.exists()) return undefined;
 
@@ -45,7 +51,7 @@ async function openSessionId(
 
   const session = toSession(sessionSnapshot.id, sessionSnapshot.data());
   return session.playlistId === playlistId && session.status === "open"
-    ? session.id
+    ? session
     : undefined;
 }
 
@@ -66,21 +72,40 @@ export async function startSession(
   uid: string,
   genre?: Genre,
 ): Promise<string> {
-  const currentSessionId = await runTransaction(db, (transaction) =>
-    openSessionId(transaction, playlistId),
-  );
-  if (currentSessionId) return currentSessionId;
-
   const playlist = await getPlaylist(playlistId);
   if (!playlist) throw new Error("Cette playlist n'existe plus.");
   if (!playlist.memberIds.includes(uid)) {
     throw new Error("Vous ne faites pas partie de cette playlist.");
   }
 
+  const currentSession = await runTransaction(db, (transaction) =>
+    openSession(transaction, playlistId),
+  );
+  if (currentSession) {
+    if (!currentSession.memberIds.includes(uid)) {
+      throw new Error("Cette session a commencé avant votre arrivée.");
+    }
+    if (
+      new Set(currentSession.memberIds).size < 2 ||
+      new Set(currentSession.candidateIds).size < 2
+    ) {
+      throw new Error(
+        "Cette session ne contient pas assez de membres ou de films.",
+      );
+    }
+    return currentSession.id;
+  }
+
+  if (!hasMatchMembers(playlist)) {
+    throw new Error("Le match exige une playlist partagée avec 2 membres.");
+  }
+
   const films = genre
     ? playlist.entries.filter((entry) => entry.genres.includes(genre))
     : playlist.entries;
-  if (films.length === 0) throw new Error("Aucun film à voter.");
+  if (!canStartMatch(playlist, films.length)) {
+    throw new Error("Ajoutez au moins 2 films à cette playlist.");
+  }
 
   const sessionReference = doc(sessionsCollection);
   const candidateIds = shuffle(films.map((entry) => entry.filmId));
@@ -88,8 +113,21 @@ export async function startSession(
   return runTransaction(db, async (transaction) => {
     // Deux lancements concurrents lisent le même verrou : le second réessaie
     // après le premier et rejoint alors la session créée.
-    const existingSessionId = await openSessionId(transaction, playlistId);
-    if (existingSessionId) return existingSessionId;
+    const existingSession = await openSession(transaction, playlistId);
+    if (existingSession) {
+      if (!existingSession.memberIds.includes(uid)) {
+        throw new Error("Cette session a commencé avant votre arrivée.");
+      }
+      if (
+        new Set(existingSession.memberIds).size < 2 ||
+        new Set(existingSession.candidateIds).size < 2
+      ) {
+        throw new Error(
+          "Cette session ne contient pas assez de membres ou de films.",
+        );
+      }
+      return existingSession.id;
+    }
 
     const createdAt = Date.now();
     transaction.set(sessionReference, {

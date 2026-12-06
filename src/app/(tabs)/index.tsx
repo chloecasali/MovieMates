@@ -127,7 +127,7 @@ export default function Index() {
       {state.status === "loading" ? (
         <>
           {header}
-          <StatusMessage kind="loading" message="Chargement des films…" />
+          <SkeletonList variant="film" count={6} columns={columns} />
         </>
       ) : state.status === "error" ? (
         <>
@@ -175,6 +175,7 @@ export default function Index() {
         loading={picker.loading}
         busyId={picker.busyId}
         error={picker.error}
+        onRetry={picker.retry}
         onToggle={picker.toggle}
         onCreatePlaylist={() => {
           if (!picking) return;

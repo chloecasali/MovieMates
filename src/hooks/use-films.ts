@@ -50,7 +50,14 @@ export function useFilms() {
         const seen = new Set(prev.map((f) => f.id));
         return {
           status: "success",
-          films: [...prev, ...result.films.filter((f) => !seen.has(f.id))],
+          films: [
+            ...prev,
+            ...result.films.filter((film) => {
+              if (seen.has(film.id)) return false;
+              seen.add(film.id);
+              return true;
+            }),
+          ],
           hasMore: result.page < result.totalPages,
           loadingMore: false,
           moreError: null,

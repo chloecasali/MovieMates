@@ -46,15 +46,18 @@ function MatchPlaylistPicker({
     key: string;
     counts: Record<string, EntryCount>;
   }>({ key: "", counts: {} });
+  const [retryAttempt, setRetryAttempt] = useState(0);
   const entryCounts =
     entryCountState.key === eligibleIdsKey ? entryCountState.counts : {};
 
   useEffect(() => {
+    let active = true;
     const playlistIds = JSON.parse(eligibleIdsKey) as string[];
     const stops = playlistIds.map((playlistId) =>
       subscribeToEntries(
         playlistId,
-        (entries) =>
+        (entries) => {
+          if (!active) return;
           setEntryCounts((current) => {
             const counts = current.key === eligibleIdsKey ? current.counts : {};
             return {
@@ -64,20 +67,31 @@ function MatchPlaylistPicker({
                 [playlistId]: { status: "ready", count: entries.length },
               },
             };
-          }),
-        () =>
+          });
+        },
+        () => {
+          if (!active) return;
           setEntryCounts((current) => {
             const counts = current.key === eligibleIdsKey ? current.counts : {};
             return {
               key: eligibleIdsKey,
               counts: { ...counts, [playlistId]: { status: "error" } },
             };
-          }),
+          });
+        },
       ),
     );
 
-    return () => stops.forEach((stop) => stop());
-  }, [eligibleIdsKey]);
+    return () => {
+      active = false;
+      stops.forEach((stop) => stop());
+    };
+  }, [eligibleIdsKey, retryAttempt]);
+
+  const retryEntryCounts = () => {
+    setEntryCounts({ key: eligibleIdsKey, counts: {} });
+    setRetryAttempt((current) => current + 1);
+  };
 
   return (
     <ScrollView contentContainerStyle={styles.list}>
@@ -113,7 +127,21 @@ function MatchPlaylistPicker({
               <AppText style={styles.playlistName} numberOfLines={2}>
                 {playlist.name}
               </AppText>
-              <AppText variant="caption">{description}</AppText>
+              <AppText
+                variant="caption"
+                accessibilityRole={
+                  entryCount?.status === "error" ? "alert" : undefined
+                }
+              >
+                {description}
+              </AppText>
+              {entryCount?.status === "error" ? (
+                <Button
+                  label="Réessayer"
+                  variant="secondary"
+                  onPress={retryEntryCounts}
+                />
+              ) : null}
             </View>
             <Button
               label={

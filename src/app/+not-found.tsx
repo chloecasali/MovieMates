@@ -1,18 +1,21 @@
-import { Link, Stack } from "expo-router";
-import { AppText } from "@/components/ui/app-text";
+import { router, Stack } from "expo-router";
+
+import { EmptyState } from "@/components/empty-state";
 import { Screen } from "@/components/ui/screen";
-import { theme } from "@/theme";
 
 export default function NotFound() {
   return (
-    <Screen style={{ justifyContent: "center", gap: theme.spacing[12] }}>
+    <Screen>
       <Stack.Screen options={{ headerShown: false }} />
-      <AppText variant="title" accessibilityRole="header">
-        Cette page n’existe pas.
-      </AppText>
-      <Link href="/" style={{ color: theme.colors.primary }}>
-        Retour à l’accueil
-      </Link>
+      <EmptyState
+        icon="alert-circle-outline"
+        title="Cette page n’existe pas."
+        message="Le lien est invalide ou la page n’est plus disponible."
+        action={{
+          label: "Retour à l’accueil",
+          onPress: () => router.replace("/"),
+        }}
+      />
     </Screen>
   );
 }

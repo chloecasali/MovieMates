@@ -9,8 +9,10 @@ import {
 } from "react-native";
 
 import { EmptyState } from "@/components/empty-state";
+import { SkeletonList } from "@/components/skeleton";
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
+import { StatusMessage } from "@/components/ui/status-message";
 import type { Playlist } from "@/models/playlist";
 import { theme } from "@/theme";
 
@@ -22,6 +24,7 @@ type PlaylistPickerProps = {
   loading: boolean;
   busyId: string | null;
   error: string | null;
+  onRetry: () => void;
   onToggle: (playlist: Playlist) => void;
   onCreatePlaylist: () => void;
   onClose: () => void;
@@ -38,6 +41,7 @@ export function PlaylistPicker({
   loading,
   busyId,
   error,
+  onRetry,
   onToggle,
   onCreatePlaylist,
   onClose,
@@ -76,16 +80,9 @@ export function PlaylistPicker({
           </View>
 
           {error ? (
-            <AppText accessibilityRole="alert" style={styles.error}>
-              {error}
-            </AppText>
-          ) : null}
-
-          {loading ? (
-            <ActivityIndicator
-              style={styles.loading}
-              color={theme.colors.primary}
-            />
+            <StatusMessage kind="error" message={error} onRetry={onRetry} />
+          ) : loading ? (
+            <SkeletonList variant="playlist" count={3} />
           ) : (
             <FlatList
               data={playlists}
@@ -192,8 +189,6 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius[18],
     backgroundColor: theme.colors.surface,
   },
-  error: { color: theme.colors.primary },
-  loading: { paddingVertical: theme.spacing[24] },
   list: { flexGrow: 0 },
   listContent: { gap: theme.spacing[8] },
   row: {

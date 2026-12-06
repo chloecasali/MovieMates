@@ -1,0 +1,18 @@
+{
+  "page": 1,
+  "results": [
+    {
+      "id": 120623,
+      "title": "1 001 pattes",
+      "original_title": "A Bug's Life",
+      "release_date": "1998-01-01",
+      "genre_ids": [16, 12, 35, 10751],
+      "overview": "film d'animation américain sorti en 1998",
+      "poster_path": "/MV5BNThmZGY4NzgtMTM4OC00NzNkLWEwNmEtMjdhMGY5YTc1NDE4XkEyXkFqcGdeQXVyMTQxNzMzNDI@._V1_SX300.jpg",
+      "vote_average": 0,
+      "vote_count": 0
+    }
+  ],
+  "total_pages": 21,
+  "total_results": 401
+}

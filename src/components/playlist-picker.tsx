@@ -53,12 +53,14 @@ export function PlaylistPicker({
       animationType="slide"
       onRequestClose={onClose}
     >
-      <Pressable style={styles.backdrop} onPress={onClose}>
+      <View style={styles.backdrop} accessibilityViewIsModal>
         <Pressable
-          accessibilityViewIsModal
-          style={styles.sheet}
-          onPress={(event) => event.stopPropagation()}
-        >
+          accessibilityRole="button"
+          accessibilityLabel="Fermer le sélecteur de playlist"
+          onPress={onClose}
+          style={StyleSheet.absoluteFill}
+        />
+        <View style={styles.sheet}>
           <View style={styles.header}>
             <View style={styles.headerText}>
               <AppText style={styles.title} accessibilityRole="header">
@@ -71,7 +73,6 @@ export function PlaylistPicker({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Fermer"
-              hitSlop={8}
               onPress={onClose}
               style={styles.close}
             >
@@ -147,8 +148,8 @@ export function PlaylistPicker({
             variant="secondary"
             onPress={onCreatePlaylist}
           />
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
@@ -182,8 +183,8 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weight.bold,
   },
   close: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: theme.radius[18],

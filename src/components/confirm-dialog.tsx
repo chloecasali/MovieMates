@@ -37,17 +37,16 @@ export function ConfirmDialog({
         if (!busy) onCancel();
       }}
     >
-      <Pressable
-        accessibilityViewIsModal
-        onPress={() => {
-          if (!busy) onCancel();
-        }}
-        style={styles.backdrop}
-      >
+      <View style={styles.backdrop} accessibilityViewIsModal>
         <Pressable
-          style={styles.dialog}
-          onPress={(event) => event.stopPropagation()}
-        >
+          accessibilityRole="button"
+          accessibilityLabel="Fermer la boîte de dialogue"
+          accessibilityState={{ disabled: busy }}
+          disabled={busy}
+          onPress={onCancel}
+          style={StyleSheet.absoluteFill}
+        />
+        <View style={styles.dialog}>
           <AppText style={styles.title} accessibilityRole="header">
             {title}
           </AppText>
@@ -67,8 +66,8 @@ export function ConfirmDialog({
             />
             <Button label={confirmLabel} onPress={onConfirm} loading={busy} />
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }

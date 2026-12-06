@@ -22,7 +22,7 @@ function RootStack() {
   const auth = useAuth();
   if (auth.status === "loading") {
     return (
-      <Screen>
+      <Screen maxContentWidth={720}>
         <StatusMessage kind="loading" message="Chargement de votre session…" />
       </Screen>
     );

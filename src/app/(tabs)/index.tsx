@@ -123,7 +123,7 @@ export default function Index() {
     ) : undefined;
 
   return (
-    <Screen>
+    <Screen maxContentWidth={1120} avoidKeyboard>
       {state.status === "loading" ? (
         <>
           {header}

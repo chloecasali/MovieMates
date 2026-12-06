@@ -126,6 +126,9 @@ export function PlaylistOptionsSheet({
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: theme.colors.overlay },
   sheet: {
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
     maxHeight: "80%",
     borderTopLeftRadius: theme.radius[24],
     borderTopRightRadius: theme.radius[24],

@@ -5,7 +5,12 @@ import {
   getReactNativePersistence,
   initializeAuth,
 } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+import {
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+} from "firebase/firestore";
 import { Platform } from "react-native";
 
 // les valeurs viennent de .env.local, voir .env.example
@@ -28,5 +33,16 @@ export const auth =
         persistence: getReactNativePersistence(AsyncStorage),
       });
 
-// auth et db servent aux services, jamais directement aux écrans
-export const db = getFirestore(app);
+// auth et db servent aux services, jamais directement aux écrans.
+// sur le web, les données lues restent dans le navigateur : l'app s'affiche
+// hors ligne et les écritures en attente partent au retour du réseau.
+// sur mobile, le cache de Firestore ne vit qu'en mémoire
+export const db =
+  Platform.OS === "web"
+    ? initializeFirestore(app, {
+        // plusieurs onglets ouverts partagent le même cache
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      })
+    : getFirestore(app);

@@ -166,7 +166,7 @@ export default function Playlists() {
   );
 
   return (
-    <Screen>
+    <Screen maxContentWidth={960}>
       <FlatList
         data={visiblePlaylists}
         keyExtractor={keyExtractor}

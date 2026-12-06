@@ -65,7 +65,7 @@ export default function JoinByCodeScreen() {
       : undefined;
 
   return (
-    <Screen>
+    <Screen maxContentWidth={560}>
       <Stack.Screen options={{ headerShown: false }} />
       <StatusBar style="light" />
       <ScreenHeader title="Invitation" />

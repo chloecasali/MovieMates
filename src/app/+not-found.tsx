@@ -5,7 +5,10 @@ import { theme } from "@/theme";
 
 export default function NotFound() {
   return (
-    <Screen style={{ justifyContent: "center", gap: theme.spacing[12] }}>
+    <Screen
+      maxContentWidth={720}
+      style={{ justifyContent: "center", gap: theme.spacing[12] }}
+    >
       <Stack.Screen options={{ headerShown: false }} />
       <AppText variant="title" accessibilityRole="header">
         Cette page n’existe pas.

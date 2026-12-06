@@ -70,7 +70,7 @@ export default function Profile() {
 
   if (authState.status === "loading") {
     return (
-      <Screen>
+      <Screen maxContentWidth={560}>
         <StatusMessage kind="loading" message="Vérification de la session…" />
       </Screen>
     );
@@ -81,7 +81,7 @@ export default function Profile() {
   }
 
   return (
-    <Screen style={styles.content}>
+    <Screen maxContentWidth={560} avoidKeyboard style={styles.content}>
       <AppText variant="title" accessibilityRole="header">
         Profil
       </AppText>

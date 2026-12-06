@@ -20,7 +20,7 @@ export default function JoinPlaylistScreen() {
   };
 
   return (
-    <Screen>
+    <Screen maxContentWidth={560} avoidKeyboard>
       <Stack.Screen options={{ headerShown: false }} />
       <StatusBar style="light" />
       <ScreenHeader title="Rejoindre une playlist" />

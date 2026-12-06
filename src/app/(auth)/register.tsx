@@ -17,7 +17,7 @@ export default function RegisterScreen() {
   });
 
   return (
-    <Screen>
+    <Screen maxContentWidth={520} avoidKeyboard>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.content}

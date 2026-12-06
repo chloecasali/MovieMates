@@ -57,7 +57,7 @@ export default function FilmDetail() {
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
-      <Screen style={styles.screen}>
+      <Screen maxContentWidth={1080} style={styles.screen}>
         <StatusBar style="light" />
         {state.status === "loading" ? (
           <StatusMessage kind="loading" message="Chargement du film…" />

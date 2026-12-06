@@ -327,7 +327,7 @@ export default function Match() {
 
   if (state.status === "loading") {
     return (
-      <Screen>
+      <Screen maxContentWidth={720}>
         <StatusMessage kind="loading" message="Chargement des playlists…" />
       </Screen>
     );
@@ -335,14 +335,14 @@ export default function Match() {
 
   if (state.status === "error") {
     return (
-      <Screen>
+      <Screen maxContentWidth={720}>
         <StatusMessage kind="error" message={state.message} onRetry={reload} />
       </Screen>
     );
   }
 
   return (
-    <Screen>
+    <Screen maxContentWidth={720}>
       {userId ? (
         <MatchSessionsView
           key={state.playlists.map((playlist) => playlist.id).join("|")}

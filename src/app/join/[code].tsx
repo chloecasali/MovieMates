@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef, useState } from "react";
 import { StatusBar } from "expo-status-bar";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Screen } from "@/components/ui/screen";
@@ -19,12 +19,18 @@ export default function JoinByCodeScreen() {
     ? (routeCode[0] ?? "")
     : (routeCode ?? "");
   const attempted = useRef<string | undefined>(undefined);
-  const [error, setError] = useState<{ code: string; message: string }>();
+  // retryable : erreur réseau (réessayer peut marcher), pas un code inconnu
+  const [error, setError] = useState<{
+    code: string;
+    message: string;
+    retryable: boolean;
+  }>();
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!uid || !code.trim()) return;
 
-    const attemptKey = `${uid}:${code}`;
+    const attemptKey = `${uid}:${code}:${attempt}`;
     if (attempted.current === attemptKey) return;
     attempted.current = attemptKey;
 
@@ -36,6 +42,7 @@ export default function JoinByCodeScreen() {
           setError({
             code,
             message: "Code inconnu. Vérifiez le code puis réessayez.",
+            retryable: false,
           });
           return;
         }
@@ -48,7 +55,9 @@ export default function JoinByCodeScreen() {
         if (active) {
           setError({
             code,
-            message: "Impossible de rejoindre cette playlist. Réessayez.",
+            message:
+              "Impossible de rejoindre cette playlist. Vérifiez votre connexion.",
+            retryable: true,
           });
         }
       });
@@ -56,7 +65,13 @@ export default function JoinByCodeScreen() {
     return () => {
       active = false;
     };
-  }, [code, uid]);
+  }, [code, uid, attempt]);
+
+  const retry = () => {
+    setError(undefined); // repasse par « Ouverture de l'invitation… »
+    setAttempt((n) => n + 1);
+  };
+  const canRetry = error?.code === code && error.retryable;
 
   const message = !code.trim()
     ? "Ce lien d’invitation est incomplet."
@@ -71,7 +86,11 @@ export default function JoinByCodeScreen() {
       <ScreenHeader title="Invitation" />
       {message ? (
         <>
-          <StatusMessage kind="error" message={message} />
+          <StatusMessage
+            kind="error"
+            message={message}
+            onRetry={canRetry ? retry : undefined}
+          />{" "}
           <Button
             label="Saisir un autre code"
             variant="secondary"

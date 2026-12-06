@@ -2,6 +2,7 @@ import { EmptyState } from "@/components/empty-state";
 import { MatchProgress } from "@/components/match-progress";
 import { MatchResult } from "@/components/match-result";
 import { NoMatch } from "@/components/no-match";
+import { SkeletonList } from "@/components/skeleton";
 import { SwipeDeck } from "@/components/swipe-deck";
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
@@ -328,7 +329,7 @@ export default function Match() {
   if (state.status === "loading") {
     return (
       <Screen>
-        <StatusMessage kind="loading" message="Chargement des playlists…" />
+        <SkeletonList variant="playlist" count={3} />
       </Screen>
     );
   }

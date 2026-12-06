@@ -14,7 +14,7 @@ export type FilmsState =
     };
 
 const toMessage = (e: unknown) =>
-  e instanceof Error ? e.message : "Erreur inconnue";
+  e instanceof Error ? e.message : "Une erreur est survenue. Réessayez.";
 
 export function useFilms() {
   const [state, setState] = useState<FilmsState>({ status: "loading" });

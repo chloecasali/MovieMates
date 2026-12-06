@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.size[11],
   },
   removeButton: {
-    minHeight: 40,
+    minHeight: 44,
     justifyContent: "center",
     paddingHorizontal: theme.spacing[10],
   },

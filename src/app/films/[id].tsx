@@ -132,7 +132,12 @@ export default function FilmDetail() {
                     style={styles.poster}
                   />
                 ) : (
-                  <View style={[styles.poster, styles.posterFallback]}>
+                  <View
+                    accessible
+                    accessibilityRole="image"
+                    accessibilityLabel={`Affiche de ${state.film.title}`}
+                    style={[styles.poster, styles.posterFallback]}
+                  >
                     <AppText style={styles.posterTitle} numberOfLines={3}>
                       {state.film.originalTitle.toUpperCase()}
                     </AppText>
@@ -360,8 +365,8 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   iconButton: {
-    width: 38,
-    height: 38,
+    width: 44,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: theme.radius[20],
@@ -463,7 +468,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: theme.spacing[6],
     borderRadius: theme.radius[14],
-    backgroundColor: theme.colors.primary,
+    backgroundColor: theme.colors.primaryBackground,
   },
   pressed: { opacity: 0.8 },
   primaryActionLabel: {

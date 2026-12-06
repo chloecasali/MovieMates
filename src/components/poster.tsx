@@ -34,6 +34,7 @@ export function Poster({ id, title, uri, width = 120 }: PosterProps) {
         onError={() => setFailedUri(uri)}
         resizeMode="cover"
         style={[styles.poster, size]}
+        accessibilityRole="image"
         accessibilityLabel={`Affiche de ${title}`}
       />
     );
@@ -50,6 +51,9 @@ export function Poster({ id, title, uri, width = 120 }: PosterProps) {
         size,
         { backgroundColor: posterColor(id) },
       ]}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={`Affiche de ${title}`}
     >
       <Text
         style={[styles.label, { fontSize, lineHeight: fontSize }]}

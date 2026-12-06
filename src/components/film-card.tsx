@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: theme.radius[22],
-    backgroundColor: theme.colors.primary,
+    backgroundColor: theme.colors.primaryBackground,
   },
   plusHorizontal: {
     position: "absolute",

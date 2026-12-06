@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing[16],
     borderRadius: theme.radius[14],
   },
-  primary: { backgroundColor: theme.colors.primary },
+  primary: { backgroundColor: theme.colors.primaryBackground },
   secondary: {
     backgroundColor: theme.colors.surface,
     borderWidth: 1,

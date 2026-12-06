@@ -19,10 +19,12 @@ export const colors = {
   textSecondary: "#c9c5d2",
   muted: "#a39fae",
 
-  // couleur principale : boutons, onglet actif, bouton j'aime
-  primary: "#ff0054",
+  // rose accent pour le texte et les icônes ; le fond des CTA est plus sombre
+  // pour conserver un contraste suffisant avec leur libellé clair
+  primary: "#ff2268",
+  primaryBackground: "#d40045",
   onPrimary: "#ffffff",
-  like: "#ff0054",
+  like: "#d40045",
 
   // vert de « déjà dans une playlist » et « dispo »
   success: "#8fd3a8",

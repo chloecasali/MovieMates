@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.size[13],
   },
   inviteButton: {
-    height: 36,
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[6],
@@ -265,7 +265,7 @@ const styles = StyleSheet.create({
     gap: theme.spacing[8],
     borderRadius: theme.radius[14],
   },
-  matchAction: { backgroundColor: theme.colors.primary },
+  matchAction: { backgroundColor: theme.colors.primaryBackground },
   addAction: { backgroundColor: "rgba(255, 255, 255, 0.08)" },
   matchLabel: {
     color: theme.colors.onPrimary,

@@ -141,6 +141,7 @@ export default function Playlists() {
             <Pressable
               key={item.id}
               accessibilityRole="button"
+              accessibilityLabel={item.label}
               accessibilityState={{ selected }}
               onPress={() => setFilter(item.id)}
               style={({ pressed }) => [
@@ -305,7 +306,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing[16],
     paddingVertical: theme.spacing[14],
     borderRadius: theme.radius[20],
-    backgroundColor: theme.colors.primary,
+    backgroundColor: theme.colors.primaryBackground,
   },
   matchCopy: { flex: 1, gap: theme.spacing[4] },
   matchTitle: {
@@ -335,7 +336,7 @@ const styles = StyleSheet.create({
     gap: theme.spacing[8],
   },
   filterChip: {
-    minHeight: 38,
+    minHeight: 44,
     justifyContent: "center",
     paddingHorizontal: theme.spacing[14],
     borderWidth: 1,

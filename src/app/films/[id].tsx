@@ -287,6 +287,7 @@ export default function FilmDetail() {
           loading={picker.loading}
           busyId={picker.busyId}
           error={picker.error}
+          onRetry={picker.retry}
           onToggle={picker.toggle}
           onCreatePlaylist={() => {
             if (!film) return;

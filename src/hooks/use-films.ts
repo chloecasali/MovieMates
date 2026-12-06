@@ -14,7 +14,7 @@ export type FilmsState =
     };
 
 const toMessage = (e: unknown) =>
-  e instanceof Error ? e.message : "Erreur inconnue";
+  e instanceof Error ? e.message : "Une erreur est survenue. Réessayez.";
 
 export function useFilms() {
   const [state, setState] = useState<FilmsState>({ status: "loading" });
@@ -50,7 +50,14 @@ export function useFilms() {
         const seen = new Set(prev.map((f) => f.id));
         return {
           status: "success",
-          films: [...prev, ...result.films.filter((f) => !seen.has(f.id))],
+          films: [
+            ...prev,
+            ...result.films.filter((film) => {
+              if (seen.has(film.id)) return false;
+              seen.add(film.id);
+              return true;
+            }),
+          ],
           hasMore: result.page < result.totalPages,
           loadingMore: false,
           moreError: null,

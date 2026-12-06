@@ -1,18 +1,9 @@
-import { router, Stack, useLocalSearchParams } from "expo-router";
-import {
-  SetStateAction,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
-import { FlatList, StyleSheet, View } from "react-native";
-
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { EntryRow } from "@/components/entry-row";
 import { PlaylistHero, RoundIconButton } from "@/components/playlist-hero";
 import { PlaylistOptionsSheet } from "@/components/playlist-options-sheet";
+import { SkeletonList } from "@/components/skeleton";
 import { Toast } from "@/components/toast";
 import { AppText } from "@/components/ui/app-text";
 import { Screen } from "@/components/ui/screen";
@@ -33,6 +24,15 @@ import {
 import { startSession } from "@/services/sessions";
 import { invite } from "@/services/share";
 import { theme } from "@/theme";
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import {
+  SetStateAction,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { FlatList, StyleSheet, View } from "react-native";
 
 // l'en-tête natif est masqué : la maquette dessine le sien (PlaylistHero)
 const screenOptions = { headerShown: false };
@@ -256,7 +256,7 @@ export default function PlaylistScreen() {
           />
         </View>
         {state.status === "loading" ? (
-          <StatusMessage kind="loading" message="Chargement de la playlist…" />
+          <SkeletonList variant="film" count={5} />
         ) : state.status === "not-found" ? (
           <EmptyState
             icon="albums-outline"

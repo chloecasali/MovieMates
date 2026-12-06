@@ -22,7 +22,7 @@ export function useFilmPlaylists(
   onAdded?: (playlistName: string) => void,
   onAlready?: (playlistName: string) => void,
 ) {
-  const { state, userId } = usePlaylistsContext();
+  const { state, userId, reload } = usePlaylistsContext();
   const playlists = state.status === "success" ? state.playlists : [];
   const playlistIds = playlists.map((playlist) => playlist.id).join(",");
   // la vérification est à refaire si le film ou la liste des playlists change
@@ -31,6 +31,11 @@ export function useFilmPlaylists(
   const [result, setResult] = useState<CheckResult>({ key: "" });
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [checkAttempt, setCheckAttempt] = useState(0);
+  const [failedAction, setFailedAction] = useState<{
+    filmId: string;
+    playlist: Playlist;
+  } | null>(null);
 
   useEffect(() => {
     if (!film) return;
@@ -48,7 +53,7 @@ export function useFilmPlaylists(
     return () => {
       active = false;
     };
-  }, [film, playlistIds, key]);
+  }, [film, playlistIds, key, checkAttempt]);
 
   const ready = result.key === key;
   const loading = !!film && (state.status === "loading" || !ready);
@@ -67,6 +72,7 @@ export function useFilmPlaylists(
 
     setBusyId(playlist.id);
     setActionError(null);
+    setFailedAction(null);
     try {
       if (alreadyIn) {
         await removeFilm(playlist.id, film.id);
@@ -101,10 +107,25 @@ export function useFilmPlaylists(
       });
     } catch {
       setActionError("Impossible de modifier la playlist. Réessayez.");
+      setFailedAction({ filmId: film.id, playlist });
     } finally {
       setBusyId(null);
     }
   };
 
-  return { playlists, containing, loading, busyId, error, toggle };
+  const retry = () => {
+    if (state.status === "error") {
+      reload();
+      return;
+    }
+    const failed = failedAction;
+    if (failed && failed.filmId === film?.id) {
+      void toggle(failed.playlist);
+      return;
+    }
+    setResult({ key: "" });
+    setCheckAttempt((current) => current + 1);
+  };
+
+  return { playlists, containing, loading, busyId, error, retry, toggle };
 }

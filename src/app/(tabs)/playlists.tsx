@@ -1,19 +1,19 @@
+import { EmptyState } from "@/components/empty-state";
+import { PlaylistRow } from "@/components/playlist-row";
+import { SkeletonList } from "@/components/skeleton";
+import { AppText } from "@/components/ui/app-text";
+import { Screen } from "@/components/ui/screen";
+import { StatusMessage } from "@/components/ui/status-message";
+import { usePlaylistFilmCounts } from "@/hooks/use-playlist-film-counts";
+import { usePlaylistsContext } from "@/hooks/use-playlists-context";
+import { useMembers } from "@/hooks/useMembers";
+import { useProfile } from "@/hooks/useProfile";
+import type { Playlist } from "@/models/playlist";
+import { theme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
-
-import { EmptyState } from "@/components/empty-state";
-import { PlaylistRow } from "@/components/playlist-row";
-import { AppText } from "@/components/ui/app-text";
-import { Screen } from "@/components/ui/screen";
-import { StatusMessage } from "@/components/ui/status-message";
-import { useMembers } from "@/hooks/useMembers";
-import { usePlaylistFilmCounts } from "@/hooks/use-playlist-film-counts";
-import { usePlaylistsContext } from "@/hooks/use-playlists-context";
-import { useProfile } from "@/hooks/useProfile";
-import type { Playlist } from "@/models/playlist";
-import { theme } from "@/theme";
 
 type PlaylistFilter = "all" | "shared" | "personal";
 
@@ -183,7 +183,7 @@ export default function Playlists() {
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={
           state.status === "loading" ? (
-            <StatusMessage kind="loading" message="Chargement des playlists…" />
+            <SkeletonList variant="playlist" count={4} />
           ) : state.status === "error" ? (
             <StatusMessage
               kind="error"

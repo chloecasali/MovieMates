@@ -13,6 +13,7 @@ import { FilmCard } from "@/components/film-card";
 import { FilmFiltersBar } from "@/components/film-filter-bar";
 import { PlaylistBadge } from "@/components/playlist-badge";
 import { PlaylistPicker } from "@/components/playlist-picker";
+import { SkeletonList } from "@/components/skeleton";
 import { Toast } from "@/components/toast";
 import { Screen } from "@/components/ui/screen";
 import { StatusMessage } from "@/components/ui/status-message";
@@ -102,7 +103,7 @@ export default function Index() {
   const footer =
     state.status !== "success" ? undefined : search.state.status ===
       "loading" ? (
-      <StatusMessage kind="loading" message="Recherche dans tous les films…" />
+      <SkeletonList variant="film" count={4} columns={columns} />
     ) : search.state.status === "error" ? (
       <StatusMessage
         kind="error"
@@ -110,7 +111,7 @@ export default function Index() {
         onRetry={search.reload}
       />
     ) : searching ? undefined : state.loadingMore ? (
-      <StatusMessage kind="loading" message="Chargement…" />
+      <SkeletonList variant="film" count={6} columns={columns} />
     ) : state.moreError ? (
       <StatusMessage
         kind="error"
@@ -126,7 +127,7 @@ export default function Index() {
       {state.status === "loading" ? (
         <>
           {header}
-          <StatusMessage kind="loading" message="Chargement des films…" />
+          <SkeletonList variant="film" count={6} columns={columns} />
         </>
       ) : state.status === "error" ? (
         <>
@@ -174,6 +175,7 @@ export default function Index() {
         loading={picker.loading}
         busyId={picker.busyId}
         error={picker.error}
+        onRetry={picker.retry}
         onToggle={picker.toggle}
         onCreatePlaylist={() => {
           if (!picking) return;

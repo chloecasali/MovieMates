@@ -9,7 +9,7 @@ export type FilmState =
   | { status: "success"; film: Film };
 
 const toMessage = (e: unknown) =>
-  e instanceof Error ? e.message : "Erreur inconnue";
+  e instanceof Error ? e.message : "Une erreur est survenue. Réessayez.";
 
 export function useFilm(id: string | undefined) {
   const [result, setResult] = useState<{ id: string; state: FilmState } | null>(

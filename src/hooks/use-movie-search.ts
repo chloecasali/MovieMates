@@ -16,7 +16,9 @@ type SearchResult = {
 };
 
 const toMessage = (error: unknown) =>
-  error instanceof Error ? error.message : "Erreur inconnue";
+  error instanceof Error
+    ? error.message
+    : "Une erreur est survenue. Réessayez.";
 
 export function useMovieSearch(query: string) {
   const currentQuery = query.trim();

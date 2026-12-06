@@ -18,6 +18,7 @@ export function Chip({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -37,7 +38,8 @@ export function Chip({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 36,
+    minWidth: 44,
+    minHeight: 44,
     justifyContent: "center",
     paddingHorizontal: theme.spacing[14],
     borderWidth: 1,

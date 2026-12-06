@@ -46,8 +46,8 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing[8],
   },
   backButton: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: theme.radius[20],

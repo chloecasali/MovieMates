@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.borderInput,
     backgroundColor: theme.colors.surface,
   },
-  like: { backgroundColor: theme.colors.primary },
+  like: { backgroundColor: theme.colors.primaryBackground },
   info: {
     width: 48,
     height: 48,

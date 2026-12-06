@@ -17,7 +17,7 @@ export default function LoginScreen() {
   });
 
   return (
-    <Screen>
+    <Screen maxContentWidth={520} avoidKeyboard>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.content}

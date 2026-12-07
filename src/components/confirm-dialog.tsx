@@ -1,5 +1,12 @@
 import type { ReactNode } from "react";
-import { Modal, Pressable, StyleSheet, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
 
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
@@ -37,17 +44,20 @@ export function ConfirmDialog({
         if (!busy) onCancel();
       }}
     >
-      <Pressable
+      <KeyboardAvoidingView
         accessibilityViewIsModal
-        onPress={() => {
-          if (!busy) onCancel();
-        }}
+        behavior={Platform.select({ ios: "padding", android: "height" })}
         style={styles.backdrop}
       >
         <Pressable
-          style={styles.dialog}
-          onPress={(event) => event.stopPropagation()}
-        >
+          accessibilityRole="button"
+          accessibilityLabel="Fermer la boîte de dialogue"
+          accessibilityState={{ disabled: busy }}
+          disabled={busy}
+          onPress={onCancel}
+          style={StyleSheet.absoluteFill}
+        />
+        <View style={styles.dialog}>
           <AppText style={styles.title} accessibilityRole="header">
             {title}
           </AppText>
@@ -67,8 +77,8 @@ export function ConfirmDialog({
             />
             <Button label={confirmLabel} onPress={onConfirm} loading={busy} />
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -81,6 +91,9 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.overlay,
   },
   dialog: {
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
     gap: theme.spacing[12],
     padding: theme.spacing[20],
     borderRadius: theme.radius[18],

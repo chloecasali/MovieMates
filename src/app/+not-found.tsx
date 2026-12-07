@@ -5,7 +5,7 @@ import { Screen } from "@/components/ui/screen";
 
 export default function NotFound() {
   return (
-    <Screen>
+    <Screen maxContentWidth={720}>
       <Stack.Screen options={{ headerShown: false }} />
       <EmptyState
         icon="alert-circle-outline"

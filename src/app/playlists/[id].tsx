@@ -246,7 +246,7 @@ export default function PlaylistScreen() {
 
   if (state.status !== "success") {
     return (
-      <Screen>
+      <Screen maxContentWidth={1040}>
         <Stack.Screen options={screenOptions} />
         <View style={styles.topBar}>
           <RoundIconButton
@@ -280,34 +280,36 @@ export default function PlaylistScreen() {
   return (
     <View style={styles.root}>
       <Stack.Screen options={screenOptions} />
-      <PlaylistHero
-        playlist={playlist}
-        count={entries.length}
-        memberNames={members.map(memberDisplayName)}
-        onBack={goBack}
-        onOptions={() => setOptionsOpen(true)}
-        onInvite={() => {
-          if (inviteCode) void handleInvite(inviteCode);
-        }}
-        inviting={inviting}
-        onMatch={() => void handleMatch()}
-        matching={matching}
-        onAdd={() => router.navigate("/")}
-      />
-      <FlatList
-        data={entries}
-        keyExtractor={keyExtractor}
-        renderItem={renderItem}
-        ListHeaderComponent={<FilmsHeading count={entries.length} />}
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={
-          <EmptyState
-            icon="film-outline"
-            title="Aucun film pour l'instant"
-            message="Les films ajoutés à cette playlist apparaîtront ici."
-          />
-        }
-      />
+      <View style={styles.page}>
+        <PlaylistHero
+          playlist={playlist}
+          count={entries.length}
+          memberNames={members.map(memberDisplayName)}
+          onBack={goBack}
+          onOptions={() => setOptionsOpen(true)}
+          onInvite={() => {
+            if (inviteCode) void handleInvite(inviteCode);
+          }}
+          inviting={inviting}
+          onMatch={() => void handleMatch()}
+          matching={matching}
+          onAdd={() => router.navigate("/")}
+        />
+        <FlatList
+          data={entries}
+          keyExtractor={keyExtractor}
+          renderItem={renderItem}
+          ListHeaderComponent={<FilmsHeading count={entries.length} />}
+          contentContainerStyle={styles.list}
+          ListEmptyComponent={
+            <EmptyState
+              icon="film-outline"
+              title="Aucun film pour l'instant"
+              message="Les films ajoutés à cette playlist apparaîtront ici."
+            />
+          }
+        />
+      </View>
       <PlaylistOptionsSheet
         visible={optionsOpen}
         playlist={playlist}
@@ -353,6 +355,12 @@ export default function PlaylistScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.background },
+  page: {
+    flex: 1,
+    width: "100%",
+    maxWidth: 1040,
+    alignSelf: "center",
+  },
   topBar: { paddingTop: theme.spacing[8], paddingBottom: theme.spacing[8] },
   list: {
     flexGrow: 1,

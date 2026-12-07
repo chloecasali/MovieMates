@@ -33,15 +33,22 @@ const labelOf = (genre: Genre) =>
 
 type FilterChipProps = {
   label: string;
+  accessibilityLabel?: string;
   selected: boolean;
   onPress: () => void;
 };
 
 // chip de la maquette : contour fin, fond clair quand il est sélectionné
-function FilterChip({ label, selected, onPress }: FilterChipProps) {
+function FilterChip({
+  label,
+  accessibilityLabel = label,
+  selected,
+  onPress,
+}: FilterChipProps) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => [
@@ -103,6 +110,7 @@ export function FilmFiltersBar({ filters, onChange }: FilmFiltersBarProps) {
             <FilterChip
               key={genre}
               label={labelOf(genre)}
+              accessibilityLabel={GENRE_TYPE_LABELS[genre]}
               selected={filters.genre === genre}
               onPress={() => toggleGenre(genre)}
             />
@@ -134,7 +142,7 @@ export function FilmFiltersBar({ filters, onChange }: FilmFiltersBarProps) {
 
 // tailles relevées sur la maquette figma « Container »
 const SEARCH_HEIGHT = 36;
-const CHIP_HEIGHT = 36;
+const CHIP_HEIGHT = 44;
 const ICON_SIZE = 20;
 const LENS_SIZE = 12;
 

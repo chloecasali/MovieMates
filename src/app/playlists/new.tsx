@@ -123,7 +123,7 @@ export default function NewPlaylistScreen() {
   );
 
   return (
-    <Screen>
+    <Screen maxContentWidth={680} avoidKeyboard>
       <Stack.Screen options={{ headerShown: false }} />
       <ScreenHeader title="Nouvelle playlist" />
       <ScrollView

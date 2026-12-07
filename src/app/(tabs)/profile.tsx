@@ -1,6 +1,6 @@
+import { Redirect } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { Redirect } from "expo-router";
 
 import { Avatar } from "@/components/avatar";
 import { AppText } from "@/components/ui/app-text";
@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Screen } from "@/components/ui/screen";
 import { StatusMessage } from "@/components/ui/status-message";
 import { TextField } from "@/components/ui/text-field";
-import { useAuth } from "@/hooks/useAuth";
-import { useProfile } from "@/hooks/useProfile";
+import { useAuth } from "@/hooks/use-auth";
+import { useProfile } from "@/hooks/use-profile";
 import { signOut } from "@/services/auth";
 import { renameUser } from "@/services/users";
 import { theme } from "@/theme";

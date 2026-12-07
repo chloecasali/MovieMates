@@ -133,7 +133,6 @@ export default function Index() {
         </>
       ) : (
         <FlatList
-          // changer numColumns sans changer key fait planter FlatList
           key={columns}
           data={visibleFilms}
           numColumns={columns}
@@ -198,7 +197,6 @@ const styles = StyleSheet.create({
     paddingTop: theme.spacing[12],
     paddingBottom: theme.spacing[6],
   },
-  // titre à gauche, badge des playlists à droite
   titleRow: {
     flexDirection: "row",
     justifyContent: "space-between",

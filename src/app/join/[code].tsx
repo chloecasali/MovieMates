@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Screen } from "@/components/ui/screen";
 import { ScreenHeader } from "@/components/ui/screen-header";
 import { StatusMessage } from "@/components/ui/status-message";
-import { useAuth } from "@/hooks/useAuth";
+import { useAuth } from "@/hooks/use-auth";
 import { joinWithCode } from "@/services/invites";
 
 export default function JoinByCodeScreen() {

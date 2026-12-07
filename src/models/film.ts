@@ -109,7 +109,6 @@ export type FilmFilters = {
   query: string;
   genre: Genre | null;
   period: Period | null;
-  // onlyAvailable: boolean; // en attente de données de plateformes dans l'API
 };
 
 // "Amélie" → "amelie" : ignore les signe diacritique et les majuscules
@@ -128,7 +127,6 @@ export const INITIAL_FILTERS: FilmFilters = {
   query: "",
   genre: null,
   period: null,
-  // onlyAvailable: false,
 };
 
 // Renvoie true si le film correspond aux filtres, false sinon
@@ -139,12 +137,9 @@ export function matchesFilters(film: Film, filters: FilmFilters): boolean {
     normalize(film.originalTitle).includes(search);
   const matchesGenre =
     filters.genre === null || film.genres.includes(filters.genre);
-  // disponible = au moins une plateforme connue (à réactiver avec onlyAvailable)
-  // const matchesAvailability =
-  //   !filters.onlyAvailable || (film.plateform?.length ?? 0) > 0;
   const matchesPeriod =
     filters.period === null ||
     (!!film.year && periodOf(film.year) === filters.period);
 
-  return matchesQuery && matchesGenre && matchesPeriod; // && matchesAvailability
+  return matchesQuery && matchesGenre && matchesPeriod;
 }

@@ -1,5 +1,5 @@
+import { useAuth } from "@/hooks/use-auth";
 import { usePlaylists, type PlaylistsState } from "@/hooks/use-playlists";
-import { useAuth } from "@/hooks/useAuth";
 import type { PlaylistFormValues } from "@/models/playlist";
 import { sharePlaylist } from "@/services/invites";
 import {

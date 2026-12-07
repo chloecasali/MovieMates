@@ -1,10 +1,10 @@
+import { Screen } from "@/components/ui/screen";
+import { StatusMessage } from "@/components/ui/status-message";
+import { AuthProvider } from "@/context/auth-context";
+import { PlaylistsProvider } from "@/context/playlists-context";
+import { useAuth } from "@/hooks/use-auth";
 import { Stack } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { PlaylistsProvider } from "@/context/playlists-context";
-import { AuthProvider } from "@/context/AuthContext";
-import { useAuth } from "@/hooks/useAuth";
-import { StatusMessage } from "@/components/ui/status-message";
-import { Screen } from "@/components/ui/screen";
 
 export const unstable_settings = { anchor: "(tabs)" };
 

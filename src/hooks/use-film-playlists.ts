@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { useOnline } from "@/hooks/use-online";
 import { usePlaylistsContext } from "@/hooks/use-playlists-context";
 import type { Film } from "@/models/film";
 import type { Playlist } from "@/models/playlist";
@@ -20,9 +21,9 @@ type CheckResult = {
 export function useFilmPlaylists(
   film: Film | null,
   onAdded?: (playlistName: string) => void,
-  onAlready?: (playlistName: string) => void,
 ) {
   const { state, userId, reload } = usePlaylistsContext();
+  const online = useOnline();
   const playlists = state.status === "success" ? state.playlists : [];
   const playlistIds = playlists.map((playlist) => playlist.id).join(",");
   // la vérification est à refaire si le film ou la liste des playlists change
@@ -66,19 +67,36 @@ export function useFilmPlaylists(
         ? "Impossible de vérifier vos playlists."
         : null);
 
+  // coche ou décoche une playlist, sauf si le résultat est celui d'un autre film
+  const setInPlaylist = (
+    checkKey: string,
+    playlistId: string,
+    inPlaylist: boolean,
+  ) => {
+    setResult((current) => {
+      if (current.key !== checkKey) return current;
+      const ids = (current.containing ?? []).filter((id) => id !== playlistId);
+      return {
+        ...current,
+        containing: inPlaylist ? [...ids, playlistId] : ids,
+      };
+    });
+  };
+
   const toggle = async (playlist: Playlist) => {
     if (!film || !userId || busyId || !ready) return;
     const alreadyIn = containing.has(playlist.id);
+    const fail = () => {
+      setActionError("Impossible de modifier la playlist. Réessayez.");
+      setFailedAction({ filmId: film.id, playlist });
+    };
 
-    setBusyId(playlist.id);
     setActionError(null);
     setFailedAction(null);
-    try {
-      if (alreadyIn) {
-        await removeFilm(playlist.id, film.id);
-      } else {
-        // instantané du film : la playlist s'affiche sans rappeler l'API
-        const result = await addFilmOnce(playlist.id, {
+    const write = alreadyIn
+      ? removeFilm(playlist.id, film.id)
+      : // instantané du film : la playlist s'affiche sans rappeler l'API
+        addFilmOnce(playlist.id, {
           filmId: film.id,
           title: film.title,
           ...(film.year ? { year: film.year } : {}),
@@ -86,31 +104,28 @@ export function useFilmPlaylists(
           ...(film.coverUrl ? { coverUrl: film.coverUrl } : {}),
           addedBy: userId,
         });
-        setResult((current) => ({
-          ...current,
-          containing: Array.from(
-            new Set([...(current.containing ?? []), playlist.id]),
-          ),
-        }));
-        if (result === "added") onAdded?.(playlist.name);
-        else onAlready?.(playlist.name);
+
+    if (online) {
+      setBusyId(playlist.id);
+      try {
+        await write;
+      } catch {
+        fail();
         return;
+      } finally {
+        setBusyId(null);
       }
-      setResult((current) => {
-        const ids = current.containing ?? [];
-        return {
-          ...current,
-          containing: alreadyIn
-            ? ids.filter((id) => id !== playlist.id)
-            : [...ids, playlist.id],
-        };
+    } else {
+      // hors ligne, Firestore garde l'écriture et l'envoie au retour du réseau,
+      // mais sa promesse n'aboutit qu'à ce moment-là : on ne l'attend pas
+      write.catch(() => {
+        setInPlaylist(key, playlist.id, alreadyIn);
+        fail();
       });
-    } catch {
-      setActionError("Impossible de modifier la playlist. Réessayez.");
-      setFailedAction({ filmId: film.id, playlist });
-    } finally {
-      setBusyId(null);
     }
+
+    setInPlaylist(key, playlist.id, !alreadyIn);
+    if (!alreadyIn) onAdded?.(playlist.name);
   };
 
   const retry = () => {

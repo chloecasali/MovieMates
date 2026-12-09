@@ -133,6 +133,7 @@ export default function Index() {
         </>
       ) : (
         <FlatList
+          // changer numColumns sans changer key fait planter FlatList
           key={columns}
           data={visibleFilms}
           numColumns={columns}

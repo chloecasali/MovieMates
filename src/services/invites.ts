@@ -94,34 +94,3 @@ export async function sharePlaylist(
   await batch.commit();
   return code;
 }
-
-// un nouveau code remplace l'ancien, qui est supprimé : l'ancien lien ne marche plus
-export async function regenerateCode(
-  playlistId: string,
-  uid: string,
-  oldCode: string,
-): Promise<string> {
-  const oldInviteRef = doc(invitesCollection, oldCode);
-  const oldInviteSnapshot = await getDoc(oldInviteRef);
-  if (
-    oldInviteSnapshot.exists() &&
-    oldInviteSnapshot.data().playlistId !== playlistId
-  ) {
-    throw new Error("Le code d'invitation ne correspond pas à cette playlist.");
-  }
-
-  const code = await generateAvailableCode();
-  const batch = writeBatch(db);
-  if (oldInviteSnapshot.exists()) batch.delete(oldInviteRef);
-  batch.set(doc(invitesCollection, code), {
-    playlistId,
-    createdBy: uid,
-    createdAt: Date.now(),
-  });
-  batch.update(doc(db, "playlists", playlistId), {
-    visibility: "shared",
-    inviteCode: code,
-  });
-  await batch.commit();
-  return code;
-}

@@ -8,7 +8,6 @@ type ButtonProps = {
   variant?: "primary" | "secondary" | "ghost";
   disabled?: boolean;
   loading?: boolean;
-  accessibilityLabel?: string;
 };
 
 export function Button({
@@ -17,7 +16,6 @@ export function Button({
   variant = "primary",
   disabled = false,
   loading = false,
-  accessibilityLabel,
 }: ButtonProps) {
   const inactive = disabled || loading;
   const lightLabel = variant === "primary";
@@ -25,7 +23,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityLabel={label}
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
       onPress={onPress}

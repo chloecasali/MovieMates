@@ -1,6 +1,33 @@
 # MovieMates
 
-MovieMates aide à choisir un film sans passer la soirée à hésiter. L'application présente les films un par un avec leur affiche, et on garde ou on passe chacun d'un geste, comme sur une application de rencontre. On retrouve ensuite ses films aimés, classés par genre, avec leur fiche et un lien vers IMDb.
+MovieMates aide un groupe d'amis à choisir un film ensemble. On parcourt un catalogue, on range les films qui tentent dans des playlists, seul ou à plusieurs, puis on lance un match : chaque membre garde ou passe les films de la playlist d'un geste, jusqu'à trouver un film aimé par tous.
+
+## fonctionnalités
+
+- **compte** : inscription, connexion et déconnexion, nom affiché modifiable dans le profil.
+- **catalogue** : films chargés par pages, recherche par titre, filtres par genre et par période.
+- **fiche d'un film** : affiche, année, durée, genres, résumé, ajout à une playlist.
+- **playlists** : privées ou partagées. Le créateur les renomme ou les supprime.
+- **invitation** : un code de 6 caractères, ou le lien `/join/CODE`, pour rejoindre une playlist partagée. Un membre peut la quitter, le créateur peut retirer un membre.
+- **match** : une session de vote sur les films d'une playlist partagée d'au moins 2 membres. On glisse la carte vers la droite pour garder le film, vers la gauche pour le passer. Le premier film gardé par tous les membres est le match.
+- **temps réel** : les playlists, leurs films et les votes se mettent à jour chez tous les membres sans recharger.
+
+## captures
+
+Version web à 375 px de large, avec les comptes de test.
+
+<p>
+  <img src="docs/captures/connexion.png" width="200" alt="connexion" />
+  <img src="docs/captures/catalogue.png" width="200" alt="catalogue" />
+  <img src="docs/captures/film.png" width="200" alt="fiche d'un film" />
+  <img src="docs/captures/playlists.png" width="200" alt="playlists" />
+</p>
+<p>
+  <img src="docs/captures/playlist.png" width="200" alt="détail d'une playlist" />
+  <img src="docs/captures/match.png" width="200" alt="session de match" />
+  <img src="docs/captures/match-trouve.png" width="200" alt="match trouvé" />
+  <img src="docs/captures/profil.png" width="200" alt="profil" />
+</p>
 
 ## membres
 
@@ -22,17 +49,23 @@ Les groupes entre parenthèses, comme `(tabs)`, organisent la navigation sans ap
 
 | Écran / rôle           | URL                                | Fichier                        |
 | ---------------------- | ---------------------------------- | ------------------------------ |
+| Connexion              | `/login`                           | `src/app/(auth)/login.tsx`     |
+| Inscription            | `/register`                        | `src/app/(auth)/register.tsx`  |
 | Découvrir (catalogue)  | `/`                                | `src/app/(tabs)/index.tsx`     |
 | Playlists              | `/playlists`                       | `src/app/(tabs)/playlists.tsx` |
+| Nouvelle playlist      | `/playlists/new`                   | `src/app/playlists/new.tsx`    |
 | Détail playlist        | `/playlists/:id`                   | `src/app/playlists/[id].tsx`   |
+| Rejoindre une playlist | `/join`                            | `src/app/join/index.tsx`       |
+| Invitation             | `/join/:code` (ex. `/join/A7K2MP`) | `src/app/join/[code].tsx`      |
 | Match                  | `/match`                           | `src/app/(tabs)/match.tsx`     |
 | Profil                 | `/profile`                         | `src/app/(tabs)/profile.tsx`   |
 | Détail film            | `/films/:id` (ex. `/films/550`)    | `src/app/films/[id].tsx`       |
 | Page introuvable       | toute URL sans écran correspondant | `src/app/+not-found.tsx`       |
 | Navigation racine      | —                                  | `src/app/_layout.tsx`          |
+| Navigation du compte   | —                                  | `src/app/(auth)/_layout.tsx`   |
 | Navigation par onglets | —                                  | `src/app/(tabs)/_layout.tsx`   |
 
-Les deux fichiers `_layout.tsx` configurent les navigateurs et n'ont pas d'adresse dédiée. `+not-found.tsx` affiche le repli pour une adresse inconnue.
+Les fichiers `_layout.tsx` configurent les navigateurs et n'ont pas d'adresse dédiée. `+not-found.tsx` affiche le repli pour une adresse inconnue.
 
 ## API des films
 
@@ -58,7 +91,8 @@ playlists/{playlistId}                      C · playlists
 playlists/{playlistId}/entries/{filmId}     A · films d'une playlist
 sessions/{sessionId}                        C · sessions de match
 sessions/{sessionId}/votes/{uid}_{filmId}   C · votes d'une session
-sessionLocks/{playlistId}                    C · verrou des sessions
+sessionLocks/{playlistId}                   C · verrou des sessions
+invites/{code}                              C · codes d'invitation
 ```
 
 Les dates des playlists et de leurs films sont rangées en nombre de millisecondes (`Date.now()`). Un champ facultatif est absent du document quand il est vide.
@@ -131,6 +165,16 @@ L'identifiant du document assemble le membre et le film : un membre vote une seu
 | `liked`     | booléen | `true` pour « J'aime », `false` pour « Passer » |
 | `createdAt` | nombre  |                                                 |
 
+### invites/{code}
+
+L'identifiant du document est le code lui-même : 6 lettres et chiffres, sans 0, O, 1 ni I pour se dicter sans confusion (`src/models/invite.ts`). Le code est créé quand une playlist devient partagée, et recopié dans son champ `inviteCode`.
+
+| Champ        | Type   | Remarque                         |
+| ------------ | ------ | -------------------------------- |
+| `playlistId` | texte  | playlist à rejoindre             |
+| `createdBy`  | texte  | `uid` du créateur de la playlist |
+| `createdAt`  | nombre | date de création en ms           |
+
 ### playlists en temps réel et useFocusEffect
 
 Les playlists sont lues avec `onSnapshot` (`src/services/playlists.ts`) : Firestore rappelle la fonction à chaque modification, sur tous les appareils connectés. Un film ajouté par un membre apparaît chez les autres sans recharger.
@@ -144,25 +188,55 @@ L'écran de détail `/playlists/[id]` écoute la playlist et ses films avec `use
 Les règles versionnées dans `firestore.rules` :
 
 - un profil `users/{uid}` se lit par tout utilisateur connecté, pour afficher le nom des membres, et ne s'écrit que par son propriétaire ;
-- une playlist et ses films ne sont lus et modifiés que par ses membres. Seul le créateur la supprime, change sa visibilité ou son code ;
-- pour rejoindre une playlist, on ne s'ajoute que soi-même, avec un code valide écrit sous son `uid` dans `joinCodes`. Un membre quitte la playlist, le créateur retire un autre membre ;
-- une session se lit par ses membres et ceux de la playlist. Seuls les membres figés au lancement votent, et chacun ne vote que pour soi ;
-- un code d'invitation se lit par tout utilisateur connecté qui le connaît, la liste des codes jamais.
+- on ne crée une playlist que pour soi, en seul membre au départ ;
+- une playlist et ses films ne sont lus et modifiés que par ses membres. Les membres changent la description ; le nom, la visibilité et le code restent au créateur, seul à pouvoir la supprimer ;
+- pour rejoindre une playlist partagée, on ne s'ajoute que soi-même, avec un code valide écrit sous son `uid` dans `joinCodes`. Un membre quitte la playlist, le créateur retire un autre membre ;
+- une session se lance sur une playlist partagée d'au moins 2 membres et 2 films. Elle et ses votes ne se lisent que par les membres figés au lancement. Eux seuls votent, chacun pour soi, tant que la session est ouverte ;
+- un code d'invitation se lit par tout utilisateur connecté. Seul le créateur de la playlist le crée ou le supprime, et un code déjà pris ne peut pas être écrasé.
 
-Les règles Firestore doivent être publiées dans le projet Firebase pour prendre effet. `firebase.json` pointe vers `firestore.rules`, et `firebase deploy --only firestore:rules --project <project-id>` publie ce fichier en remplaçant le jeu de règles actuellement en ligne. Comme les règles existantes ne sont pas versionnées dans ce dépôt, fusionner tout bloc déjà utilisé avant publication.
+Les règles doivent être publiées dans le projet Firebase pour prendre effet : soit en collant `firestore.rules` dans la console Firebase (Firestore Database, onglet Règles), soit avec `firebase deploy --only firestore:rules --project <project-id>`, `firebase.json` pointant vers ce fichier.
+
+## installation
+
+Il faut Node.js et npm. Récupérer le projet et installer les dépendances :
+
+```
+git clone https://github.com/chloecasali/MovieMates.git
+cd MovieMates
+npm install
+```
+
+Copier ensuite `.env.example` en `.env.local`, puis remplir les variables `EXPO_PUBLIC_FIREBASE_*` avec la configuration de l'application web du projet Firebase (console Firebase, paramètres du projet). `.env.local` reste sur le poste : il est ignoré par git.
+
+```
+cp .env.example .env.local
+```
+
+Avec un nouveau projet Firebase, activer la connexion par e-mail et mot de passe dans Authentication, créer la base Firestore, puis publier `firestore.rules` (voir les règles de sécurité plus haut).
 
 ## lancer le projet
 
 ```
-npm install
-npm run web
+npx expo start
 ```
 
-La version web est disponible sur http://localhost:8081. Pour lancer le serveur Expo puis choisir une plateforme depuis le terminal, utiliser `npx expo start` ; `w` ouvre alors la version web. Sur téléphone, scanner le QR code avec Expo Go, sur le même réseau Wi-Fi que l'ordinateur.
+`w` ouvre la version web sur http://localhost:8081, et `npm run web` y mène directement. Sur téléphone, scanner le QR code avec Expo Go, sur le même réseau Wi-Fi que l'ordinateur.
 
 `npm run typecheck` vérifie les types sans lancer l'application et `npm run lint` lance le lint.
 
 `npm test` lance les tests automatisés des fonctions du modèle avec Jest (bonus), par exemple le calcul du match dans `src/models/match.test.ts`.
+
+## comptes de test
+
+Trois comptes existent dans le projet Firebase du groupe, tous avec le mot de passe `moviemates` :
+
+| compte | e-mail              | situation                                                           |
+| ------ | ------------------- | ------------------------------------------------------------------- |
+| Test 1 | `test1@example.com` | créateur de la playlist partagée « Soirée test », avec 4 films      |
+| Test 2 | `test2@example.com` | membre de « Soirée test »                                           |
+| Test 3 | `test3@example.com` | sans playlist, pour rejoindre « Soirée test » avec le code `S3PUNG` |
+
+Pour essayer le match, se connecter avec Test 1 et Test 2 dans deux navigateurs, ou dans une fenêtre privée pour le second, puis choisir « Soirée test » dans l'onglet Match. Chacun vote, et le résultat s'affiche chez les deux dès qu'un film plaît à tout le monde. Si Test 3 a rejoint la playlist entre-temps, une nouvelle session attend aussi son vote.
 
 ## Avant de push
 

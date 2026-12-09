@@ -244,10 +244,6 @@ export function watchVotes(
   );
 }
 
-// Alias conservés pour les écrans qui utilisaient déjà ces noms.
-export const subscribeToSession = watchSession;
-export const subscribeToVotes = watchVotes;
-
 export async function vote(
   sessionId: string,
   uid: string,

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { useMembers } from "@/hooks/useMembers";
+import { useMembers } from "@/hooks/use-members";
 import {
   remainingCandidates,
   type MatchCandidate,

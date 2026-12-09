@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { AppText } from "@/components/ui/app-text";
-import type { PlaylistMember } from "@/hooks/useMembers";
+import type { PlaylistMember } from "@/hooks/use-members";
 import { theme } from "@/theme";
 
 type MemberListProps = {

@@ -1,13 +1,13 @@
-import { Link } from "expo-router";
-import { ScrollView, StyleSheet, View } from "react-native";
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
 import { Screen } from "@/components/ui/screen";
 import { TextField } from "@/components/ui/text-field";
-import { useAuthForm } from "@/hooks/useAuthForm";
+import { useAuthForm } from "@/hooks/use-auth-form";
 import { RegisterValues, validateRegister } from "@/models/validation";
 import { signUp } from "@/services/auth";
 import { theme } from "@/theme";
+import { Link } from "expo-router";
+import { ScrollView, StyleSheet, View } from "react-native";
 
 export default function RegisterScreen() {
   const form = useAuthForm<RegisterValues>({

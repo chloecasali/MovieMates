@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MemberList } from "@/components/member-list";
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
-import type { PlaylistMember } from "@/hooks/useMembers";
+import type { PlaylistMember } from "@/hooks/use-members";
 import type { Playlist } from "@/models/playlist";
 import { theme } from "@/theme";
 

@@ -198,7 +198,6 @@ const styles = StyleSheet.create({
     paddingTop: theme.spacing[12],
     paddingBottom: theme.spacing[6],
   },
-  // titre à gauche, badge des playlists à droite
   titleRow: {
     flexDirection: "row",
     justifyContent: "space-between",

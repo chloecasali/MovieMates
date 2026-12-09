@@ -8,6 +8,7 @@ import { Chip } from "@/components/ui/chip";
 import { Screen } from "@/components/ui/screen";
 import { ScreenHeader } from "@/components/ui/screen-header";
 import { TextField } from "@/components/ui/text-field";
+import { useOnline } from "@/hooks/use-online";
 import { usePlaylistForm } from "@/hooks/use-playlist-form";
 import { usePlaylistsContext } from "@/hooks/use-playlists-context";
 import { GENRES, type Film, type Genre } from "@/models/film";
@@ -78,6 +79,7 @@ export default function NewPlaylistScreen() {
     filmSnapshot?: string;
   }>();
   const filmToAdd = parseFilmSnapshot(filmSnapshotParam);
+  const online = useOnline();
   const createdPlaylistId = useRef<string | null>(null);
   const [playlistCreated, setPlaylistCreated] = useState(false);
   const form = usePlaylistForm(async (values) => {
@@ -88,9 +90,24 @@ export default function NewPlaylistScreen() {
       throw new Error("Connexion nécessaire");
     }
 
-    const id =
-      createdPlaylistId.current ??
-      (await create({ name: values.name, description: values.description }));
+    // hors ligne, Firestore garde l'écriture et l'envoie au retour du réseau,
+    // mais sa promesse n'aboutit qu'à ce moment-là : on ne l'attend pas.
+    // Refusée plus tard, elle disparaît de l'écran de la playlist, qui écoute
+    // Firestore
+    const send = async (write: Promise<void>) => {
+      if (online) await write;
+      else write.catch(() => {});
+    };
+
+    let id = createdPlaylistId.current;
+    if (!id) {
+      const created = create({
+        name: values.name,
+        description: values.description,
+      });
+      await send(created.saved);
+      id = created.id;
+    }
     createdPlaylistId.current = id;
     setPlaylistCreated(true);
 
@@ -99,14 +116,16 @@ export default function NewPlaylistScreen() {
     }
 
     if (filmToAdd && userId) {
-      await addFilmOnce(id, {
-        filmId: filmToAdd.id,
-        title: filmToAdd.title,
-        ...(filmToAdd.year ? { year: filmToAdd.year } : {}),
-        genres: filmToAdd.genres,
-        ...(filmToAdd.coverUrl ? { coverUrl: filmToAdd.coverUrl } : {}),
-        addedBy: userId,
-      });
+      await send(
+        addFilmOnce(id, {
+          filmId: filmToAdd.id,
+          title: filmToAdd.title,
+          ...(filmToAdd.year ? { year: filmToAdd.year } : {}),
+          genres: filmToAdd.genres,
+          ...(filmToAdd.coverUrl ? { coverUrl: filmToAdd.coverUrl } : {}),
+          addedBy: userId,
+        }),
+      );
     }
 
     // replace : le retour depuis la playlist ne rouvre pas le formulaire

@@ -7,13 +7,13 @@ import {
   deleteDoc,
   doc,
   DocumentData,
+  documentId,
   FirestoreError,
   getDoc,
   getDocs,
   onSnapshot,
   orderBy,
   query,
-  runTransaction,
   setDoc,
   updateDoc,
   where,
@@ -127,16 +127,17 @@ export async function getPlaylist(
   };
 }
 
-// le créateur est le seul membre au départ ; renvoie l'identifiant créé
-export async function createPlaylist(input: {
+// le créateur est le seul membre au départ. id est connu tout de suite,
+// même hors ligne ; saved attend la confirmation du serveur
+export function createPlaylist(input: {
   name: string;
   description?: string;
   visibility: Visibility;
   ownerId: string;
-}): Promise<string> {
-  // doc() sans identifiant en fabrique un nouveau
+}): { id: string; saved: Promise<void> } {
+  // doc() sans identifiant en fabrique un nouveau, sur l'appareil
   const reference = doc(playlistsCollection);
-  await setDoc(reference, {
+  const saved = setDoc(reference, {
     name: input.name,
     ...(input.description ? { description: input.description } : {}),
     ownerId: input.ownerId,
@@ -144,7 +145,7 @@ export async function createPlaylist(input: {
     visibility: input.visibility,
     createdAt: Date.now(),
   });
-  return reference.id;
+  return { id: reference.id, saved };
 }
 
 export async function renamePlaylist(playlistId: string, name: string) {
@@ -173,30 +174,20 @@ export async function removeMember(playlistId: string, uid: string) {
   });
 }
 
-export type AddFilmResult = "added" | "already";
-
-// le document déterministe et la transaction empêchent deux membres d'ajouter
-// le même film simultanément.
+// le document porte l'identifiant du film : deux ajouts du même film
+// écrivent le même document, jamais un doublon. Pas de transaction : elle
+// échoue hors ligne, alors qu'un setDoc est gardé et envoyé au retour du réseau
 export async function addFilmOnce(
   playlistId: string,
   entry: Omit<PlaylistEntry, "addedAt">,
-): Promise<AddFilmResult> {
-  const reference = doc(entriesOf(playlistId), entry.filmId);
-  const snapshot = {
+): Promise<void> {
+  await setDoc(doc(entriesOf(playlistId), entry.filmId), {
     title: entry.title,
     ...(entry.year ? { year: entry.year } : {}),
     genres: entry.genres,
     ...(entry.coverUrl ? { coverUrl: entry.coverUrl } : {}),
     addedBy: entry.addedBy,
     addedAt: Date.now(),
-  };
-
-  return runTransaction(db, async (transaction) => {
-    const existing = await transaction.get(reference);
-    if (existing.exists()) return "already";
-
-    transaction.set(reference, snapshot);
-    return "added";
   });
 }
 
@@ -237,13 +228,17 @@ export function validatePlaylist(
   return errors;
 }
 
-// parmi playlistIds, celles qui contiennent déjà le film
+// parmi playlistIds, celles qui contiennent déjà le film. Une requête
+// plutôt que getDoc : hors ligne, getDoc échoue sur un document absent,
+// alors qu'une requête répond avec ce que le cache connaît
 export async function playlistsContainingFilm(
   filmId: string,
   playlistIds: string[],
 ): Promise<string[]> {
   const snapshots = await Promise.all(
-    playlistIds.map((playlistId) => getDoc(doc(entriesOf(playlistId), filmId))),
+    playlistIds.map((playlistId) =>
+      getDocs(query(entriesOf(playlistId), where(documentId(), "==", filmId))),
+    ),
   );
-  return playlistIds.filter((_, index) => snapshots[index].exists());
+  return playlistIds.filter((_, index) => !snapshots[index].empty);
 }

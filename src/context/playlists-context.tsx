@@ -16,8 +16,11 @@ export type PlaylistsContextValue = {
   // uid de l'utilisateur connecté, null s'il ne l'est pas
   userId: string | null;
   reload: () => void;
-  // renvoie l'identifiant de la playlist créée
-  create: (values: Omit<PlaylistFormValues, "visibility">) => Promise<string>;
+  // id de la playlist créée, connu tout de suite ; saved attend le serveur
+  create: (values: Omit<PlaylistFormValues, "visibility">) => {
+    id: string;
+    saved: Promise<void>;
+  };
   share: (playlistId: string) => Promise<void>;
   rename: (playlistId: string, name: string) => Promise<void>;
   remove: (playlistId: string) => Promise<void>;
@@ -41,7 +44,7 @@ export function PlaylistsProvider({ children }: { children: ReactNode }) {
   };
 
   // pas de rechargement après une écriture : onSnapshot renvoie la liste à jour
-  const create = async ({
+  const create = ({
     name,
     description,
   }: Omit<PlaylistFormValues, "visibility">) => {
